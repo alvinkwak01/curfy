@@ -55,6 +55,7 @@ const DEV_SKIP_LOCK_KEY = "@dusk/dev_skip_lock";
 // All keys wiped by deleteAccount(). Keep this in sync when adding new
 // persisted fields, or Delete Account will silently leave data behind.
 const ALL_STORAGE_KEYS = [
+  "@curfy/blocked_profiles_v1",
   SETTINGS_JOURNAL_KEY,
   BEDTIME_KEY,
   WAKE_TIME_KEY,
