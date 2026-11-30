@@ -43,3 +43,6 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# Ignore the root dependency directory or symlink
+/node_modules
