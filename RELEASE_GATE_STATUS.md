@@ -1,4 +1,22 @@
 # Curfy — current release gates
+
+## 2026-12-02 — Release gate summary (newer than the November 24 table below)
+
+| Gate | Status | Actual evidence / next requirement |
+|---|---|---|
+| Reproducible code / build | **PASS for build 4** | Mac 392 tests/TypeScript/EAS archive preflight; EAS production iOS build 1.0.0 (4) and App Store Connect automatic upload succeeded |
+| Installed OS shield | **PARTIAL physical PASS** | Owner installed via TestFlight and photographed Curfy's shield over one selected iPhone app. This proves the visible shield, not its timing, exact entitlement profile, or independent background reliability |
+| Shield-to-hold UX | **OPEN** | Screenshot has only “Not now”. Native “Open Curfy” action is iOS 26.5+ only; device OS unrecorded. Proposed copy correction in draft PR #6 not present in build 4, not Swift-compiled or device-verified |
+| Full escape and automatic reblock | **BLOCKER / NOT TESTED** | Physical uninterrupted 120-second hold, early-release reset, chosen-app 15-minute access, re-shield while Curfy is closed, cutoff at 6am |
+| Premium / App Review policy | **BLOCKER / DECISION REQUIRED** | $5.99 one-time multi-app shield purchase is in source and App Store Connect. Apple's current Guideline 4.10 expressly prohibits monetizing Screen Time APIs. Apple interpretation or owner-approved non-monetized release scope required before public submission |
+| Signed StoreKit / multi-app isolation | **BLOCKER / NOT TESTED** | TestFlight sandbox purchase/pending/cancel/restore/refund; multiple chosen apps and independent native reblocks |
+| Consent, deletion and public leaderboard | **PARTIAL** | Historical backend migrations/live deletion tests + client/CI tests; device consent/leave/report/block and operator handling must pass |
+| Metadata, privacy, legal, accessibility | **OPEN** | Real screenshots, age rating, IAP screenshot if used, policy/site/device links, region compliance, final App Privacy; small-device/VoiceOver/accessibility accommodation |
+| CI for PR #6 | **PASS source-level, NOT native-device** | GitHub Actions run 46974491353 SUCCESS: 392/392 tests, TypeScript, iOS export, Expo Doctor 18/18, autolinking, iOS prebuild, generated entitlements and privacy checks; macOS Swift compile job was intentionally skipped |
+| Public App Store submission | **NOT AUTHORIZED** | App Store Connect/TestFlight upload is not a public submission; manual release is configured |
+
+Primary gate: **do not submit until the hold/reblock is demonstrated on a physical device and Screen Time monetization approach is resolved.** A new EAS build requires owner's explicit approval. Previous Apple portal capability checkbox, provisioning setup, 392 tests, dependency clean install and archive checks should not be re-requested without a code change justifying them.
+
 Updated 2026-11-24. Draft PR #2, `feat/ios-shield-from-august` → `backup/local-curfy-august`. Read CURRENT_HANDOFF.md first. Historical checkpoints remain in Git and the handoff; this register describes current evidence only.
 
 **NOT App Store-ready. No signed candidate has been requested.**

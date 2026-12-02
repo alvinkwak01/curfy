@@ -63,3 +63,17 @@ Owner approved worldwide launch and legal-only operator identification. Free dow
 Support: https://curfy-support.pages.dev/support/
 Privacy: https://curfy-support.pages.dev/privacy/
 Both published publicly and checked with unauthenticated HTTPS and browser rendering. Owner approves temporary hostname and legal-only identification as Alvin Kwak, operating Curfy. App Store privacy URL saved; Settings links implemented. Policy uses retention criteria, not invented fixed provider erasure periods; final operational/territorial review and signed runtime validation remain.
+
+
+## 2026-12-02 — Screen Time monetization question for App Review (DRAFT, not sent)
+
+**Official requirement:** Apple App Review Guideline 4.10 at https://developer.apple.com/app-store/review/guidelines/ says built-in capabilities and Apple services/technologies, explicitly including **Screen Time APIs**, cannot be monetized. This is a high-confidence policy conflict risk for Curfy's configured $5.99 non-consumable `com.alvinkwak.curfy.premium` because the paid advantage is shielding **multiple** selected apps, while the free tier shields one.
+
+**Precise question to ask Apple during the pre-submission App Review appointment:** “We are preparing Curfy (Apple app ID 6838811413), an iPhone self-control app using the Family Controls, Managed Settings, and Device Activity Screen Time APIs. All users can authorize Screen Time and shield one personally selected app for free; the 120-second continuous hold and 15-minute exception are free. We have configured an optional $5.99 one-time non-consumable upgrade that increases the number of individually selected apps a user can shield, without bypassing the hold. Because Guideline 4.10 explicitly refers to Screen Time APIs, would gating additional selected-app shielding behind that purchase violate the guideline? If so, is a free-only version with no paid Screen Time functionality the appropriate submission scope? We are asking for policy guidance, not advance approval.”
+
+**Not requested or obtained:** No Apple response, exception, guideline interpretation, or App Store approval. An App Review appointment cannot preapprove functionality. Do not submit the currently paid feature on the assumption it complies. Owner approval required before any premium paywall change.
+
+**Reversible fallback proposal (NOT IMPLEMENTED):** first App Store release protects **one app for free** with the existing signature 120s hold; defer Premium offering and multi-app shielding until policy is clarified. Preserve all Premium code and StoreKit product records without advertising/selling the non-compliant entitlement in this release. This materially changes the agreed commercial scope and needs owner's explicit decision. If approved, fully gate the paid UI and associated claims in the binary, check existing Premium owners/testers' states, revise screenshots/store copy/privacy, verify Free device flow and conduct a new signed build/test; don't merely hide the price text.
+
+Official request path: https://developer.apple.com/help/app-review/before-submitting-for-review/app-review-appointment/
+

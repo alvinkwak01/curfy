@@ -84,7 +84,7 @@ func buildShield(placeholders: [String: String?], config: [String: Any]?)
     let title = config["title"] as? String
     let titleColor = getColor(color: config["titleColor"] as? [String: Double])
 
-    let subtitle = config["subtitle"] as? String
+    var subtitle = config["subtitle"] as? String
     let subtitleColor = getColor(color: config["subtitleColor"] as? [String: Double])
 
     let primaryButtonLabel = config["primaryButtonLabel"] as? String
@@ -101,6 +101,8 @@ func buildShield(placeholders: [String: String?], config: [String: Any]?)
     // existing primary dismissal and all existing branding/copy unchanged.
     if #available(iOS 26.5, *), title == "Blocked by Curfy" {
       secondaryButtonLabel = "Open Curfy"
+      // Match the supported button; the older-iOS manual-open copy stays unchanged.
+      subtitle = "Tap Open Curfy, tap Unlock, then hold for 120 seconds."
       // The shield has a fixed dark background even in light appearance.
       // Do not inherit UIColor.label, which can become black/invisible.
       secondaryButtonLabelColor = getColor(color: config["iconTint"] as? [String: Double]) ?? .white
