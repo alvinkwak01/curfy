@@ -6,9 +6,14 @@ import { SleepEntry, useSleep } from "@/context/SleepContext";
 import { isSupabaseConfigured, LeaderboardProfile } from "@/lib/supabase";
 import { useLeaderboard } from "@/lib/useLeaderboard";
 import { leaderboardRanks } from "@/lib/leaderboardRanks";
+import { publicDisplayName, reportEmailUrl } from "@/lib/leaderboardSafety";
+import { useBlockedProfiles } from "@/lib/useBlockedProfiles";
+import { supabase } from "@/lib/supabase";
 import React, { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
+  Alert,
+  Linking,
   FlatList,
   StyleSheet,
   Text,
@@ -82,17 +87,23 @@ function LeaderboardRow({
   rank,
   metric,
   isYou,
+  onSafety,
 }: {
   profile: LeaderboardProfile;
   rank: number;
   metric: Metric;
   isYou: boolean;
+  onSafety?: (profile: LeaderboardProfile) => void;
 }) {
   const rankStyle = getRankStyle(rank);
   const value = metric === "current_streak" ? profile.current_streak : profile.longest_streak;
 
   return (
-    <View
+    <TouchableOpacity
+      onPress={() => onSafety?.(profile)}
+      disabled={isYou}
+      accessibilityRole="button"
+      accessibilityLabel={`${publicDisplayName(profile.display_name)}, rank ${rank}, ${value}. ${isYou ? "Your profile" : "Report or block profile"}`}
       style={[
         styles.lbRow,
         rankStyle && { borderColor: rankStyle.borderColor, borderWidth: 1.5 },
@@ -106,7 +117,7 @@ function LeaderboardRow({
       </View>
       <View style={{ flex: 1 }}>
         <Text style={styles.lbName} numberOfLines={1}>
-          {profile.display_name || "Sleeper"}
+          {publicDisplayName(profile.display_name)}
         </Text>
       </View>
       {isYou && (
@@ -117,7 +128,7 @@ function LeaderboardRow({
       <Text style={[styles.lbValue, rankStyle && { color: rankStyle.badgeColor }]}>
         {value}
       </Text>
-    </View>
+    </TouchableOpacity>
   );
 }
 
@@ -125,7 +136,32 @@ function GlobalLeaderboard() {
   const { isSignedIn, session, fetchLeaderboard, fetchMyRank } = useAuth();
   const { streak, longestStreak, userName } = useSleep();
   const [metric, setMetric] = useState<Metric>("current_streak");
-  const { profiles, loading, failed, retry } = useLeaderboard(metric, fetchLeaderboard);
+  const { profiles: fetchedProfiles, loading, failed, retry } = useLeaderboard(metric, fetchLeaderboard);
+  const blocked = useBlockedProfiles();
+  const profiles = useMemo(() => fetchedProfiles.filter(p => !blocked.ids.includes(p.id)), [fetchedProfiles, blocked.ids]);
+  const onSafety = (profile: LeaderboardProfile) => Alert.alert("Public profile", "Report inappropriate content or hide this profile on this device.", [
+    { text: "Cancel", style: "cancel" },
+    { text: "Block profile", style: "destructive", onPress: () => {
+      void blocked.block(profile.id).catch(() => Alert.alert("Block not saved", "Couldn't save the block. Please retry."));
+    } },
+    { text: "Report profile", onPress: () => {
+      void (async () => {
+        // Reporting does not create an account or opt the viewer into syncing.
+        if (session?.user && !isYou(profile)) {
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 20000);
+          try {
+            const { error } = await supabase.from("profile_reports").insert({ reporter_id: session.user.id, target_id: profile.id, reason: "inappropriate_profile" }).abortSignal(controller.signal);
+            if (error && error.code !== "23505") throw error;
+            Alert.alert("Report received", "Thank you. You can also block this profile while it is reviewed.");
+          } finally { clearTimeout(timer); }
+        } else {
+          await Linking.openURL(reportEmailUrl(profile.id));
+        }
+      })().catch(() => Alert.alert("Report not sent", `Please retry or email sleepingcurfy@gmail.com with profile ID ${profile.id}.`));
+    } },
+  ]);
+  const isYou = (profile: LeaderboardProfile) => profile.id === session?.user.id;
   const [expanded, setExpanded] = useState(false);
   const [myRank, setMyRank] = useState<number | null>(null);
 
@@ -136,7 +172,7 @@ function GlobalLeaderboard() {
   }, [metric]);
 
   const myValue = metric === "current_streak" ? streak : longestStreak;
-  const ranks = useMemo(() => leaderboardRanks(profiles, metric), [profiles, metric]);
+  const ranks = useMemo(() => leaderboardRanks(fetchedProfiles, metric), [fetchedProfiles, metric]);
   const topFour = profiles.slice(0, 4);
   const rest = profiles.slice(4);
   const isYouInTopFour = topFour.some((p) => p.id === session?.user.id);
@@ -195,9 +231,12 @@ function GlobalLeaderboard() {
         </TouchableOpacity>
       </View>
 
+      <Text style={styles.subtitleSmall}>Tap a profile to report or block it.</Text>
       {!isSupabaseConfigured ? (
         <Text style={styles.lbEmpty}>Leaderboard isn't set up yet — check back soon.</Text>
-      ) : loading ? (
+      ) : blocked.failed ? (
+        <View><Text style={styles.lbEmpty}>Couldn't load your blocked profiles.</Text><TouchableOpacity onPress={blocked.retry} style={styles.viewAllBtn}><Text style={styles.viewAllText}>Retry</Text></TouchableOpacity></View>
+      ) : loading || !blocked.ready ? (
         <ActivityIndicator color={Colors.primaryCyan} style={{ marginVertical: 20 }} />
       ) : failed ? (
         <View style={{ gap: 8 }}>
@@ -208,13 +247,14 @@ function GlobalLeaderboard() {
         </View>
       ) : profiles.length === 0 ? (
         <Text style={styles.lbEmpty}>
-          Nobody's on the board yet. Be the first — start a streak.
+          {blocked.ids.length > 0 ? "No visible profiles. Your blocked profiles stay hidden on this device." : "Nobody's on the board yet. Be the first — start a streak."}
         </Text>
       ) : (
         <View style={{ gap: 8 }}>
           {topFour.map((p) => (
             <LeaderboardRow
               key={p.id}
+              onSafety={onSafety}
               profile={p}
               rank={ranks.get(p.id)!}
               metric={metric}
@@ -243,7 +283,8 @@ function GlobalLeaderboard() {
             rest.map((p) => (
               <LeaderboardRow
                 key={p.id}
-                profile={p}
+                onSafety={onSafety}
+              profile={p}
                 rank={ranks.get(p.id)!}
                 metric={metric}
                 isYou={p.id === session?.user.id}
