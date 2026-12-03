@@ -336,17 +336,20 @@ export default function Settings() {
           <Text style={styles.label}>PROTECTED APPS</Text>
           <Text style={styles.tierStatus}>
             {entitlement === "owned" ? "PREMIUM ACTIVE · MULTIPLE APPS" :
-              entitlement === "free" ? "FREE · ONE APP" : "PREMIUM UNVERIFIED · ONE APP UNTIL VERIFIED"}
+              entitlement === "free" ? "FREE · ONE APP" : "PREMIUM STATUS UNAVAILABLE"}
           </Text>
           <Text style={styles.hint}>
             {entitlement === "owned"
               ? "Premium lets you choose several individual apps. Each one still requires its own 120-second hold to unlock."
               : entitlement === "free"
                 ? "Free protects exactly one individual app. Get Premium above to protect multiple apps."
-                : "Curfy must verify your Premium purchase before saving multiple apps. Use Restore purchases above if needed."}
+                : "Your saved apps are unchanged. Curfy must verify Premium before saving multiple-app changes. Use Restore purchases above if needed."}
           </Text>
           <Text style={[styles.hint, { marginTop: 9 }]}>
             To change your selection: tap Change protected apps, make your choices in Apple's picker, tap Done, then Save changes below. Changes do not take effect until Save succeeds.
+          </Text>
+          <Text style={[styles.hint, { marginTop: 5 }]}>
+            During active protection hours, you must complete the 120-second hold for each protected app before saving a different selection, or wait until your protection window ends.
           </Text>
           <View style={{ gap: 8, marginTop: 12 }}>
             {BLOCK_MODE_PRESETS.filter((preset) => preset.id === "custom").map((preset) => {
@@ -447,7 +450,7 @@ export default function Settings() {
                 ? "Premium: select multiple individual apps"
                 : entitlement === "free"
                   ? "Free: select exactly one app"
-                  : "Checking Premium: select one app"}
+                  : "Premium unverified: restore before saving multiple apps"}
               onSelectionChange={handleSelectionChange}
               onDismissRequest={() => {
                 if (pickerIsClosing.current) return;
