@@ -459,7 +459,7 @@ export default function Settings() {
             </View>
           )}
           <View style={{ gap: 8, marginTop: 12 }}>
-            {BLOCK_MODE_PRESETS.filter((preset) => preset.id === "custom").map((preset) => {
+            {BLOCK_MODE_PRESETS.filter((preset) => preset.id === (blockMode === "social" || blockMode === "most" ? blockMode : "custom")).map((preset) => {
               const isSelected = localBlockMode === preset.id;
               const savedCount = savedAppSnapshot?.count ?? (
                 blockMode === "custom" || blockMode === "social" || blockMode === "most"
