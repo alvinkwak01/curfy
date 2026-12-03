@@ -495,17 +495,17 @@ test("category-shield false negative never counts an unlock when native shield p
   assert.equal(f.isBlocked(), true);
 });
 
-test("the installed shield no longer offers a broken Open Curfy button", async () => {
+test("JS shield fallback explains older-iOS manual Curfy path without automatic bypass", async () => {
   const f = fixture();
   await f.screenTime.configureBedtimeBlocking({
     bedtime: "22:00", wakeTime: "06:00", mode: "custom",
   });
   const updated = f.calls.find(x => x[0] === "shield");
   assert.ok(updated);
-  assert.equal(updated[1].primaryButtonLabel, "Not now");
+  assert.equal(updated[1].primaryButtonLabel, "Go to Home Screen");
   assert.equal(updated[2].primary.behavior, "close");
   assert.equal(updated[2].primary.actions, undefined);
-  assert.match(updated[1].subtitle, /open Curfy from your Home Screen/);
+  assert.match(updated[1].subtitle, /go Home, open Curfy, choose your app, and hold for 120 seconds/);
 });
 
 test("native category re-shield clears the exception despite missing token overlap", async () => {
@@ -526,7 +526,7 @@ test("existing installs can update the native shield copy without rescheduling",
   assert.equal(f.calls.some(x => x[0] === "start"), false);
   const action = f.calls.find(x => x[0] === "shield");
   assert.ok(action);
-  assert.equal(action[1].primaryButtonLabel, "Not now");
+  assert.equal(action[1].primaryButtonLabel, "Go to Home Screen");
   assert.deepEqual(action[2], { primary: { behavior: "close" } });
 });
 
