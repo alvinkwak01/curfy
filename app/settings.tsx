@@ -223,17 +223,18 @@ export default function Settings() {
         return;
       }
       if (queueAppOnly) {
-        if (!blockMode) throw new Error("The existing protected app is unavailable.");
+        if (!hasConfiguredApp || !blockMode) throw new Error("The existing protected app is unavailable.");
+        const activeMode = blockMode as BlockModeId;
         // Profile fields are independent of protected-app choices. Commit
         // those without native rescheduling before writing the queued choice.
         if (localName.trim() !== userName || localMotivation.trim() !== motivation) {
           await saveSettings({
-            bedtime, wakeTime, blockMode, routine: protectionRoutine,
+            bedtime, wakeTime, blockMode: activeMode, routine: protectionRoutine,
             userName: localName.trim(), motivation: localMotivation.trim(),
           }, false);
         }
         const record = await queueDeferredAppSelection({
-          committedSelectionId: selectionIdForMode(blockMode),
+          committedSelectionId: selectionIdForMode(activeMode),
           draftSelectionId: draftSelectionIdForMode(localBlockMode),
           bedtime, wakeTime,
         });
