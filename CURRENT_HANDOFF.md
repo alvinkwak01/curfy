@@ -1,5 +1,14 @@
 # Curfy — current handoff (read first)
 
+## 2026-12-03 — Physical blocker: shield offers only “Not now” (OPEN)
+
+**User-reported on installed iPhone:** opening a protected app still shows a Curfy shield with only “Not now”; no direct “Open Curfy” button. This is a **failed end-to-end UX gate**, regardless of prior tests or unsigned Xcode compilation. The exact iPhone iOS version and installed TestFlight build number have NOT been verified. Do not attribute the result conclusively to old iOS until these are recorded.
+
+**Source-verified cause/risk:** earlier native shield UI only displayed its “Open Curfy” secondary action on iOS >=26.5 **and** when the persisted title was exactly “Blocked by Curfy”. On older iOS, Apple's supported `.openParentalControlsApp` action is not available. Revised [draft PR #7](https://github.com/alvinkwak01/curfy/pull/7): the shield now always offers the supported secondary “Open Curfy” action on iOS >=26.5, irrespective of the persisted title; on older iOS it offers a truthful “Go to Home Screen” primary action and direct manual instructions to open Curfy from Home and complete the 120-second hold. The JS fallback config is consistent; nil persisted appearance now returns a branded instructional shield rather than a blank system default. There is **no fake deep link, unlocked shortcut, changed duration, or changed Premium entitlement**.
+
+**Must verify in a NEW signed TestFlight build containing the new commit:** on iOS >=26.5, two shield actions appear and “Open Curfy” opens the actual controlling Curfy app without unshielding. On iOS <26.5, only the truthful return-Home action appears and Curfy can be opened manually. Record actual iOS version, exact build number/Git SHA, shield screenshot, selected app name and successful 120s hold. The previous reported build is NOT proof of this patch. A failed direct handoff on a supported OS remains BLOCKING. This patch has not been signed/device-tested. Do not run paid EAS, merge, or submit without separate approval.
+
+
 ## 2026-12-03 — Owner reaffirmed Premium in first release
 
 **Explicit product decision:** Keep the approved $5.99 one-time non-consumable Curfy Premium purchase and multi-individual-app protection in version 1.0; Free still protects exactly one selected app. The earlier free-only launch fallback was **rejected**, not approved. Do not silently disable the paywall, change pricing, replace a two-minute hold, broaden Free, or submit publicly without owner authorization. App Review Guideline 4.10 remains a legitimate submission interpretation risk to review/clarify, not a decision to remove the existing feature.
