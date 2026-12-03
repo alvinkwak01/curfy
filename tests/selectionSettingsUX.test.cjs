@@ -1,0 +1,193 @@
+const assert = require("node:assert/strict");
+const { test } = require("node:test");
+const { readFileSync } = require("node:fs");
+const ts = require("typescript");
+const React = require("react");
+const { act, create } = require("react-test-renderer");
+
+global.IS_REACT_ACT_ENVIRONMENT = true;
+
+// A screen-level simulation: Apple's picker edits a DRAFT. The native
+// committed selection must stay visible until Curfy's save operation succeeds.
+async function fixture({ entitlement = "free" } = {}) {
+  let committedCount = 1;
+  let draftCount = 1;
+  let saveCalls = 0;
+  const calls = [];
+  let root;
+
+  const metadata = count => ({
+    applicationCount: count,
+    categoryCount: 0,
+    webDomainCount: 0,
+  });
+  const selectionIssue = (choice, tier) => {
+    if (!choice || choice.applicationCount === 0) return "choose-one-app";
+    if (choice.categoryCount || choice.webDomainCount) return "categories-and-websites-not-supported";
+    if (choice.applicationCount > 1 && tier !== "owned") return "premium-required";
+    return null;
+  };
+
+  const native = {};
+  for (const name of ["View", "Text", "TouchableOpacity", "TextInput", "ScrollView", "Switch"]) native[name] = name;
+  native.StyleSheet = { create: styles => styles };
+  native.Alert = { alert: (title, message, buttons) => calls.push({ title, message, buttons }) };
+  native.Linking = { openURL: async () => {} };
+
+  const theme = new Proxy({}, { get: () => "#808080" });
+  const mocks = {
+    "react-native": native,
+    "react-native-safe-area-context": { SafeAreaView: "SafeAreaView" },
+    "@expo/vector-icons": { Ionicons: "Ionicons" },
+    "@/components/StarBackground": { StarBackground: () => null },
+    "@/components/TimePicker": { TimePicker: () => null },
+    "@/components/PremiumSettings": { PremiumSettings: () => null },
+    "@/components/LeaderboardConsent": { LeaderboardSettings: () => null },
+    "@/context/PremiumContext": { usePremium: () => ({ entitlement }) },
+    "@/context/SleepContext": { useSleep: () => ({
+      saveSettings: async () => { saveCalls++; committedCount = draftCount; },
+      bedtime: "23:00", wakeTime: "06:00", protectionRoutine: "evening",
+      blockMode: "custom", userName: "", motivation: "",
+      signOut: async () => {}, deleteAccount: async () => {},
+      devSkipLock: false, setDevSkipLock: () => {},
+    }) },
+    "@/constants/theme": { Colors: theme, Fonts: theme, Layout: { cardRadius: 14 } },
+    "@/lib/protectionOperation": { protectionOperationPending: () => false },
+    "@/lib/publicLinks": { CURFY_PRIVACY_URL: "https://example.com/privacy", CURFY_SUPPORT_URL: "https://example.com/support" },
+    "@/lib/premiumProtection": { allPremiumAppsHaveActiveExceptions: () => false },
+    "@/lib/bedtimeWindow": { isBedtimeWindowActive: () => false },
+    "@/lib/protectionRoutine": {
+      cutoffDayLabel: () => "next day", clockLabel: time => time,
+      inferRoutineFromStart: () => "evening",
+    },
+    "@/lib/screenTime": {
+      BLOCK_MODE_PRESETS: [{ id: "custom", icon: "shield-outline", title: "Chosen apps" }],
+      getSelectionCount: () => committedCount,
+      draftSelectionIdForMode: () => "curfy-draft",
+      prepareSelectionDraft: () => { draftCount = committedCount; },
+      selectionDraftChanged: () => draftCount !== committedCount,
+      selectionIdForMode: () => "curfy-block-custom",
+      activeExceptionExpiresAt: () => null,
+      getScreenTimeAccessStatus: () => "authorized",
+    },
+    "@/lib/premiumPolicy": {
+      normalizeActivitySelectionMetadata: value => value,
+      selectionIssueForEntitlement: selectionIssue,
+    },
+    "@/lib/pickerSettlement": { waitForPersistedPickerCommit: async () => {} },
+    "@/lib/protectionSettingsPolicy": {
+      allowProtectionReconfiguration: () => true,
+      protectionSettingsChanged: (_before, _after, pickerEdited) => pickerEdited,
+    },
+    "expo-haptics": {
+      notificationAsync: async () => {},
+      NotificationFeedbackType: { Success: "success" },
+    },
+    "expo-router": {
+      router: { back: () => calls.push({ title: "navigated back" }), push: () => {} },
+    },
+    "react-native-device-activity": {
+      DeviceActivitySelectionSheetViewPersisted: "NativePicker",
+      activitySelectionMetadata: ({ activitySelectionId }) =>
+        metadata(activitySelectionId === "curfy-draft" ? draftCount : committedCount),
+    },
+  };
+
+  const source = readFileSync("app/settings.tsx", "utf8");
+  const transpiled = ts.transpileModule(source, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true },
+  }).outputText;
+  const module = { exports: {} };
+  new Function("require", "module", "exports", "__DEV__", "setTimeout", transpiled)(
+    id => {
+      if (id === "react" || id === "react/jsx-runtime") return require(id);
+      if (!(id in mocks)) throw Error("Unexpected dependency: " + id);
+      return mocks[id];
+    },
+    module,
+    module.exports,
+    false,
+    () => {}
+  );
+
+  await act(async () => { root = create(React.createElement(module.exports.default)); });
+  const node = predicate => root.root.find(predicate);
+  const button = label => node(n => n.type === "TouchableOpacity" && n.props.accessibilityLabel === label);
+  const text = () => JSON.stringify(root.toJSON());
+
+  const openPicker = async () => {
+    await act(async () => button("Change protected apps").props.onPress());
+  };
+  const changeSelection = async count => {
+    draftCount = count;
+    await act(async () => {
+      const picker = node(n => n.type === "NativePicker");
+      picker.props.onSelectionChange({ nativeEvent: metadata(count) });
+    });
+    await act(async () => {
+      node(n => n.type === "NativePicker").props.onDismissRequest();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+  };
+  const save = async () => {
+    const saveButton = node(n => n.type === "TouchableOpacity" &&
+      n.findAll(x => x.type === "Text" && x.children.includes("Save changes")).length > 0);
+    await act(async () => { await saveButton.props.onPress(); });
+  };
+  const close = async () => { await act(async () => root.unmount()); };
+
+  return { openPicker, changeSelection, save, close, text, button, calls,
+    get committedCount() { return committedCount; },
+    get saveCalls() { return saveCalls; },
+  };
+}
+
+test("free selection shows the one-app limit; a multiple-app draft never replaces saved count", async () => {
+  const f = await fixture({ entitlement: "free" });
+  assert.match(f.text(), /FREE · ONE APP/);
+  assert.match(f.text(), /Saved selection: 1 app/);
+  await f.openPicker();
+  await f.changeSelection(3);
+  assert.match(f.text(), /Saved selection: 1 app/);
+  assert.match(f.text(), /NOT SAVED YET/);
+  assert.match(f.text(), /Free allows one app/);
+  await f.save();
+  assert.equal(f.saveCalls, 0, "Invalid Free draft must not reach native Settings save");
+  assert.equal(f.committedCount, 1);
+  assert.ok(f.calls.some(x => x.title === "Check your app selection"));
+  await f.close();
+});
+
+test("Premium saves multiple chosen apps and confirms only after the native commit", async () => {
+  const f = await fixture({ entitlement: "owned" });
+  assert.match(f.text(), /PREMIUM ACTIVE · MULTIPLE APPS/);
+  await f.openPicker();
+  await f.changeSelection(3);
+  assert.match(f.text(), /Saved selection: 1 app/);
+  assert.match(f.text(), /Draft: 3 apps/);
+  assert.equal(f.committedCount, 1, "Native committed selection remains intact before Save");
+  await f.save();
+  assert.equal(f.saveCalls, 1);
+  assert.equal(f.committedCount, 3);
+  assert.match(f.text(), /Saved selection: 3 apps/);
+  const confirmed = f.calls.find(x => x.title === "Protection updated");
+  assert.ok(confirmed, "Show explicit confirmation after a committed protection update");
+  assert.match(confirmed.message, /Saved 3 protected apps/);
+  assert.equal(f.calls.some(x => x.title === "navigated back"), false);
+  confirmed.buttons[0].onPress();
+  assert.equal(f.calls.at(-1).title, "navigated back");
+  await f.close();
+});
+
+test("leaving Settings with unsaved app changes asks whether to discard", async () => {
+  const f = await fixture({ entitlement: "owned" });
+  await f.openPicker();
+  await f.changeSelection(2);
+  await act(async () => f.button("Back to Curfy").props.onPress());
+  assert.equal(f.calls.some(x => x.title === "navigated back"), false);
+  const warning = f.calls.find(x => x.title === "Discard app changes?");
+  assert.ok(warning);
+  assert.match(warning.message, /has not been saved/);
+  await f.close();
+});
