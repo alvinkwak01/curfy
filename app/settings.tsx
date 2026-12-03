@@ -5,7 +5,7 @@ import { PremiumSettings } from "@/components/PremiumSettings";
 import { usePremium } from "@/context/PremiumContext";
 import { CurfyAppLabel, readProtectedAppChoices, type CurfyProtectedAppsSnapshot } from "@/modules/curfy-protected-apps";
 import { allPremiumAppsHaveActiveExceptions } from "@/lib/premiumProtection";
-import { queueDeferredAppSelection, readDeferredAppSelection, cancelDeferredAppSelection, reconcileDeferredAppSelection, type DeferredAppSelection } from "@/lib/deferredAppSelection";
+import { queueDeferredAppSelection, readDeferredAppSelection, cancelDeferredAppSelection, discardInvalidDeferredAppSelection, reconcileDeferredAppSelection, type DeferredAppSelection } from "@/lib/deferredAppSelection";
 import { StarBackground } from "@/components/StarBackground";
 import { TimePicker } from "@/components/TimePicker";
 import { ProtectionRoutine, cutoffDayLabel, clockLabel, inferRoutineFromStart } from "@/lib/protectionRoutine";
@@ -432,7 +432,30 @@ export default function Settings() {
             During bedtime, you can schedule a different app selection without holding. Current apps stay protected until the window ends; new choices take effect at the next bedtime. To use a blocked app now, its own 120-second hold is still required.
           </Text>
           {deferredError && (
-            <Text style={styles.hint}>A queued change could not be verified. Current protection remains in place. Reopen Settings or contact support before changing apps.</Text>
+            <View style={styles.draftNotice}>
+              <Text style={styles.draftTitle}>QUEUED CHANGE NEEDS ATTENTION</Text>
+              <Text style={styles.hint}>iOS couldn't verify the queued app selection. Your current protected apps have not been changed by this Settings screen.</Text>
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel="Clear unverified queued change"
+                onPress={() => Alert.alert("Clear queued app change?",
+                  "This cancels only the pending choice. Your currently protected apps and the 120-second hold remain unchanged.",
+                  [{ text: "Keep it", style: "cancel" }, {
+                    text: "Clear queued change", style: "destructive", onPress: () => {
+                      try {
+                        try { cancelDeferredAppSelection(); }
+                        catch { discardInvalidDeferredAppSelection(); }
+                        setDeferredSelection(null);
+                        setDeferredError(false);
+                        Alert.alert("Queued change cleared", "Your current protected apps are unchanged.");
+                      } catch (error) {
+                        Alert.alert("Couldn't clear queued change",
+                          error instanceof Error ? error.message : "Please try again.");
+                      }
+                    },
+                  }])}
+              >
+                <Text style={styles.savedSelection}>Clear unverified queued change</Text>
+              </TouchableOpacity>
+            </View>
           )}
           {deferredSelection && !deferredError && (
             <View style={styles.draftNotice}>
