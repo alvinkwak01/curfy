@@ -23,6 +23,7 @@ import {
   getScreenTimeAccessStatus,
 } from "@/lib/screenTime";
 import { isBedtimeWindowActive } from "@/lib/bedtimeWindow";
+import * as DeviceActivity from "react-native-device-activity";
 import { normalizeActivitySelectionMetadata, selectionIssueForEntitlement, type SelectionPolicyIssue } from "@/lib/premiumPolicy";
 import { waitForPersistedPickerCommit } from "@/lib/pickerSettlement";
 import { allowProtectionReconfiguration, protectionSettingsChanged, shouldQueueProtectedAppChange } from "@/lib/protectionSettingsPolicy";
@@ -34,8 +35,6 @@ import {
   ActivitySelectionMetadata,
   DeviceActivitySelectionSheetViewPersisted,
   activitySelectionMetadata,
-  getFamilyActivitySelectionId,
-  setFamilyActivitySelectionId,
 } from "react-native-device-activity";
 import {
   Alert,
@@ -296,9 +295,9 @@ export default function Settings() {
       if (stagedMode !== mode) {
         const queued = readDeferredAppSelection();
         if (queued && queued.committedSelectionId === selectionIdForMode(mode)) {
-          const queuedTokens = getFamilyActivitySelectionId(queued.pendingSelectionId);
+          const queuedTokens = DeviceActivity.getFamilyActivitySelectionId(queued.pendingSelectionId);
           if (!queuedTokens) throw new Error("iOS cannot read your pending app choices. Cancel the queued selection and try again.");
-          setFamilyActivitySelectionId({ id: draftSelectionIdForMode(mode), familyActivitySelection: queuedTokens });
+          DeviceActivity.setFamilyActivitySelectionId({ id: draftSelectionIdForMode(mode), familyActivitySelection: queuedTokens });
         } else {
           prepareSelectionDraft(mode);
         }
