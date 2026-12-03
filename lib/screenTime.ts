@@ -500,16 +500,19 @@ export function refreshBedtimeShieldAppearance(): void {
   // different scheme and visibly just closes the blocked app. Never promise
   // a handoff that Apple's supported iOS 18 shield API cannot provide.
   // The full 120-second ring is available inside Curfy via Home → Escape.
+  // This is a safe fallback even if an older native shield extension is
+  // retained after installation. Updated native extensions override the
+  // appearance to show the real Open Curfy action on iOS 26.5+.
   DeviceActivity.updateShield(
     {
       title: "Blocked by Curfy",
-      subtitle: "For a 2-minute hold to unlock, open Curfy from your Home Screen.",
+      subtitle: "To unlock: go Home, open Curfy, choose your app, and hold for 120 seconds.",
       iconSystemName: "moon.stars.fill",
       backgroundColor: { red: 8, green: 8, blue: 16, alpha: 1 },
       titleColor: { red: 239, green: 239, blue: 255, alpha: 1 },
       subtitleColor: { red: 183, green: 186, blue: 219, alpha: 1 },
       iconTint: { red: 0, green: 215, blue: 241, alpha: 1 },
-      primaryButtonLabel: "Not now",
+      primaryButtonLabel: "Go to Home Screen",
       primaryButtonBackgroundColor: { red: 24, green: 27, blue: 49, alpha: 1 },
       primaryButtonLabelColor: { red: 239, green: 239, blue: 255, alpha: 1 },
     },
