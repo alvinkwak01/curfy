@@ -3,6 +3,7 @@ import { CURFY_PRIVACY_URL, CURFY_SUPPORT_URL } from "@/lib/publicLinks";
 import { LeaderboardSettings } from "@/components/LeaderboardConsent";
 import { PremiumSettings } from "@/components/PremiumSettings";
 import { usePremium } from "@/context/PremiumContext";
+import { CurfyAppLabel, readProtectedAppChoices, type CurfyProtectedAppsSnapshot } from "@/modules/curfy-protected-apps";
 import { allPremiumAppsHaveActiveExceptions } from "@/lib/premiumProtection";
 import { StarBackground } from "@/components/StarBackground";
 import { TimePicker } from "@/components/TimePicker";
@@ -75,6 +76,13 @@ export default function Settings() {
   );
   const [localName, setLocalName] = useState(userName);
   const [localMotivation, setLocalMotivation] = useState(motivation);
+  // Apple's native label renders the app names/icons on-device. JS receives
+  // only an opaque selection revision and count, never an application token.
+  const [savedAppSnapshot, setSavedAppSnapshot] = useState<CurfyProtectedAppsSnapshot | null>(() => {
+    if (blockMode !== "custom" && blockMode !== "social" && blockMode !== "most") return null;
+    try { return readProtectedAppChoices(selectionIdForMode(blockMode)); }
+    catch { return null; } // Retain the saved-count fallback when native labels are unavailable.
+  });
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
   const saveInFlight = useRef(false);
@@ -182,6 +190,8 @@ export default function Settings() {
         if (committedCount !== null) {
           setAppCounts(prev => ({ ...prev, [localBlockMode]: committedCount }));
         }
+        try { setSavedAppSnapshot(readProtectedAppChoices(selectionIdForMode(localBlockMode))); }
+        catch { setSavedAppSnapshot(null); }
         setHasPendingAppChanges(false);
         const message = committedCount === null || committedCount < 1
           ? "Curfy saved your protection changes. Open Settings again if you need to verify the app count."
@@ -341,8 +351,10 @@ export default function Settings() {
           <View style={{ gap: 8, marginTop: 12 }}>
             {BLOCK_MODE_PRESETS.filter((preset) => preset.id === "custom").map((preset) => {
               const isSelected = localBlockMode === preset.id;
-              const savedCount = blockMode === "custom" || blockMode === "social" || blockMode === "most"
-                ? appCounts[blockMode] : undefined;
+              const savedCount = savedAppSnapshot?.count ?? (
+                blockMode === "custom" || blockMode === "social" || blockMode === "most"
+                  ? appCounts[blockMode] : undefined
+              );
               return (
                 <View key={preset.id} style={{ gap: 8 }}>
                   <Text style={styles.savedSelection} accessibilityRole="text">
@@ -350,6 +362,25 @@ export default function Settings() {
                       ? "Saved app count unavailable"
                       : `Saved selection: ${savedCount} app${savedCount === 1 ? "" : "s"}`}
                   </Text>
+                  {savedAppSnapshot && (blockMode === "custom" || blockMode === "social" || blockMode === "most") && (
+                    <View style={styles.savedAppList}>
+                      {Array.from({ length: Math.min(savedAppSnapshot.count, 8) }, (_, index) => (
+                        <View key={`${savedAppSnapshot.revision}-${index}`} style={styles.savedAppRow}>
+                          <CurfyAppLabel
+                            selectionId={selectionIdForMode(blockMode)}
+                            revision={savedAppSnapshot.revision}
+                            index={index}
+                            style={styles.savedAppNativeLabel}
+                          />
+                        </View>
+                      ))}
+                      {savedAppSnapshot.count > 8 && (
+                        <Text style={styles.hint}>
+                          And {savedAppSnapshot.count - 8} more. Open the picker to review the full selection.
+                        </Text>
+                      )}
+                    </View>
+                  )}
                   <TouchableOpacity
                     onPress={() => handlePickApps(preset.id)}
                     accessibilityRole="button"
@@ -624,6 +655,12 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5, marginTop: 8, marginBottom: 7,
   },
   savedSelection: { color: Colors.textPrimary, fontFamily: Fonts.semiBold, fontSize: 14 },
+  savedAppList: { gap: 5, marginBottom: 4 },
+  savedAppRow: {
+    backgroundColor: Colors.surface, borderRadius: 9, borderWidth: 1,
+    borderColor: Colors.border, paddingHorizontal: 12, paddingVertical: 6,
+  },
+  savedAppNativeLabel: { height: 30, width: "100%" },
   draftNotice: {
     marginTop: 12, borderRadius: 12, padding: 12, gap: 6,
     borderWidth: 1, borderColor: Colors.primaryCyan,
