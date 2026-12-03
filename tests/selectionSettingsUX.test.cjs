@@ -24,7 +24,7 @@ async function fixture({ entitlement = "free" } = {}) {
   const selectionIssue = (choice, tier) => {
     if (!choice || choice.applicationCount === 0) return "choose-one-app";
     if (choice.categoryCount || choice.webDomainCount) return "categories-and-websites-not-supported";
-    if (choice.applicationCount > 1 && tier !== "owned") return "premium-required";
+    if (choice.applicationCount > 1 && tier !== "owned") return tier === "unknown" ? "purchase-status-unavailable" : "premium-required";
     return null;
   };
 
@@ -197,5 +197,19 @@ test("leaving Settings with unsaved app changes asks whether to discard", async 
   const warning = f.calls.find(x => x.title === "Discard app changes?");
   assert.ok(warning);
   assert.match(warning.message, /has not been saved/);
+  await f.close();
+});
+
+
+test("unverified Premium never reduces existing saved apps or accepts multiple-app edits", async () => {
+  const f = await fixture({ entitlement: "unknown" });
+  assert.match(f.text(), /PREMIUM STATUS UNAVAILABLE/);
+  await f.openPicker();
+  await f.changeSelection(2);
+  assert.match(f.text(), /Saved selection: 1 app/);
+  assert.match(f.text(), /Verify your Premium purchase/);
+  await f.save();
+  assert.equal(f.saveCalls, 0, "Unverified ownership cannot commit a multi-app change");
+  assert.equal(f.committedCount, 1, "Previous native selection remains intact");
   await f.close();
 });
