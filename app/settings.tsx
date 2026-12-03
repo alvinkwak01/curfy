@@ -183,7 +183,7 @@ export default function Settings() {
           setAppCounts(prev => ({ ...prev, [localBlockMode]: committedCount }));
         }
         setHasPendingAppChanges(false);
-        const message = committedCount === null
+        const message = committedCount === null || committedCount < 1
           ? "Curfy saved your protection changes. Open Settings again if you need to verify the app count."
           : `Saved ${committedCount} protected app${committedCount === 1 ? "" : "s"}. Your updated selection and hours are now in Curfy's protection schedule.`;
         Alert.alert("Protection updated", message, [{ text: "Done", onPress: () => router.back() }]);
@@ -356,7 +356,7 @@ export default function Settings() {
           <Text style={styles.label}>PROTECTED APPS</Text>
           <Text style={styles.tierStatus}>
             {entitlement === "owned" ? "PREMIUM ACTIVE · MULTIPLE APPS" :
-              entitlement === "free" ? "FREE · ONE APP" : "CHECKING PREMIUM · ONE APP UNTIL VERIFIED"}
+              entitlement === "free" ? "FREE · ONE APP" : "PREMIUM UNVERIFIED · ONE APP UNTIL VERIFIED"}
           </Text>
           <Text style={styles.hint}>
             {entitlement === "owned"
@@ -371,7 +371,8 @@ export default function Settings() {
           <View style={{ gap: 8, marginTop: 12 }}>
             {BLOCK_MODE_PRESETS.filter((preset) => preset.id === "custom").map((preset) => {
               const isSelected = localBlockMode === preset.id;
-              const savedCount = appCounts[preset.id];
+              const savedCount = blockMode === "custom" || blockMode === "social" || blockMode === "most"
+                ? appCounts[blockMode] : undefined;
               return (
                 <View key={preset.id} style={{ gap: 8 }}>
                   <Text style={styles.savedSelection} accessibilityRole="text">
@@ -442,8 +443,10 @@ export default function Settings() {
               familyActivitySelectionId={draftSelectionIdForMode(pickerMode)}
               includeEntireCategory={false}
               headerText={entitlement === "owned"
-                ? "Curfy Premium: choose individual apps"
-                : "Curfy Free: choose exactly one app"}
+                ? "Premium: select multiple individual apps"
+                : entitlement === "free"
+                  ? "Free: select exactly one app"
+                  : "Checking Premium: select one app"}
               onSelectionChange={handleSelectionChange}
               onDismissRequest={() => {
                 if (pickerIsClosing.current) return;
