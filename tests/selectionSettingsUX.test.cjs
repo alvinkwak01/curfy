@@ -9,10 +9,12 @@ global.IS_REACT_ACT_ENVIRONMENT = true;
 
 // A screen-level simulation: Apple's picker edits a DRAFT. The native
 // committed selection must stay visible until Curfy's save operation succeeds.
-async function fixture({ entitlement = "free", failSave = false, unavailableNative = false } = {}) {
+async function fixture({ entitlement = "free", failSave = false, unavailableNative = false, insideBedtime = false, failQueue = false } = {}) {
   let committedCount = 1;
   let draftCount = 1;
   let saveCalls = 0;
+  let queued = null;
+  let queueCalls = 0;
   const calls = [];
   let root;
 
@@ -59,7 +61,20 @@ async function fixture({ entitlement = "free", failSave = false, unavailableNati
     "@/lib/protectionOperation": { protectionOperationPending: () => false },
     "@/lib/publicLinks": { CURFY_PRIVACY_URL: "https://example.com/privacy", CURFY_SUPPORT_URL: "https://example.com/support" },
     "@/lib/premiumProtection": { allPremiumAppsHaveActiveExceptions: () => false },
-    "@/lib/bedtimeWindow": { isBedtimeWindowActive: () => false },
+    "@/lib/bedtimeWindow": { isBedtimeWindowActive: () => insideBedtime },
+    "@/lib/deferredAppSelection": {
+      readDeferredAppSelection: () => queued,
+      reconcileDeferredAppSelection: () => false,
+      queueDeferredAppSelection: async ({ committedSelectionId }) => {
+        queueCalls++;
+        if (failQueue) throw Error("iOS could not confirm the pending selection");
+        queued = { version: 1, committedSelectionId,
+          pendingSelectionId: "curfy-next-apps-test1234",
+          effectiveAtMs: Date.now() + 60_000, requestedAtMs: Date.now() };
+        return queued;
+      },
+      cancelDeferredAppSelection: () => { queued = null; },
+    },
     "@/lib/protectionRoutine": {
       cutoffDayLabel: () => "next day", clockLabel: time => time,
       inferRoutineFromStart: () => "evening",
@@ -81,6 +96,10 @@ async function fixture({ entitlement = "free", failSave = false, unavailableNati
     "@/lib/pickerSettlement": { waitForPersistedPickerCommit: async () => {} },
     "@/lib/protectionSettingsPolicy": {
       allowProtectionReconfiguration: () => true,
+      shouldQueueProtectedAppChange: ({ pickerEdited, insideCurrentBedtime, saved, draft }) =>
+        pickerEdited && insideCurrentBedtime && saved.bedtime === draft.bedtime &&
+        saved.wakeTime === draft.wakeTime && saved.blockMode === draft.blockMode &&
+        saved.routine === draft.routine,
       protectionSettingsChanged: (_before, _after, pickerEdited) => pickerEdited,
     },
     "expo-haptics": {
@@ -92,6 +111,8 @@ async function fixture({ entitlement = "free", failSave = false, unavailableNati
     },
     "react-native-device-activity": {
       DeviceActivitySelectionSheetViewPersisted: "NativePicker",
+      getFamilyActivitySelectionId: () => "mocked-opaque-private-tokens",
+      setFamilyActivitySelectionId: () => {},
       activitySelectionMetadata: ({ activitySelectionId }) =>
         metadata(activitySelectionId === "curfy-draft" ? draftCount : committedCount),
     },
@@ -145,6 +166,8 @@ async function fixture({ entitlement = "free", failSave = false, unavailableNati
     savedAppLabels: () => root.root.findAll(n => n.type === "NativeAppLabel").length,
     get committedCount() { return committedCount; },
     get saveCalls() { return saveCalls; },
+    get queueCalls() { return queueCalls; },
+    get queued() { return queued; },
   };
 }
 
@@ -236,5 +259,53 @@ test("Settings remains accessible when native app metadata cannot be read", asyn
   assert.match(f.text(), /FREE · ONE APP/, "The account tier remains visible");
   assert.match(f.text(), /Saved app count unavailable/, "Never invent a saved app count");
   assert.ok(f.button("Change protected apps"), "Keep the recovery path accessible");
+  await f.close();
+});
+
+test("during bedtime a Free app change is scheduled, not an unlock or immediate replacement", async () => {
+  const f = await fixture({ entitlement: "free", insideBedtime: true });
+  await f.openPicker();
+  await f.changeSelection(1);
+  // Same count but different opaque token selection: the real picker detects
+  // changed native token data, not just count. This fixture uses count to
+  // simulate a replacement with two apps on Premium below.
+  await f.close();
+  const g = await fixture({ entitlement: "owned", insideBedtime: true });
+  await g.openPicker();
+  await g.changeSelection(2);
+  await g.save();
+  assert.equal(g.queueCalls, 1);
+  assert.equal(g.saveCalls, 0, "A queued edit must not reschedule or clear any native shields");
+  assert.equal(g.committedCount, 1, "Live protected apps must stay unchanged until the native boundary");
+  assert.match(g.text(), /SCHEDULED FOR NEXT BEDTIME/);
+  const confirmation = g.calls.find(x => x.title === "App changes scheduled");
+  assert.ok(confirmation);
+  assert.match(confirmation.message, /current apps stay protected/);
+  await g.close();
+});
+
+test("a failed scheduled edit never claims to change the protected apps", async () => {
+  const f = await fixture({ entitlement: "owned", insideBedtime: true, failQueue: true });
+  await f.openPicker();
+  await f.changeSelection(3);
+  await f.save();
+  assert.equal(f.queueCalls, 1);
+  assert.equal(f.saveCalls, 0);
+  assert.equal(f.committedCount, 1);
+  assert.match(f.text(), /NOT SAVED YET/);
+  assert.equal(f.calls.some(x => x.title === "App changes scheduled"), false);
+  assert.ok(f.calls.some(x => x.title === "Settings couldn't be fully saved"));
+  await f.close();
+});
+
+test("scheduled app choice is visible and can be cancelled without a hold", async () => {
+  const f = await fixture({ entitlement: "owned", insideBedtime: true });
+  await f.openPicker();
+  await f.changeSelection(2);
+  await f.save();
+  await act(async () => f.button("Cancel scheduled app change").props.onPress());
+  assert.equal(f.queued, null);
+  assert.equal(f.committedCount, 1);
+  assert.ok(f.calls.some(x => x.title === "Scheduled change cancelled"));
   await f.close();
 });
