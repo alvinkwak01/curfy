@@ -10,7 +10,6 @@
 // the JS side, but nothing here functions in Expo Go or the iOS Simulator
 // (Apple's Screen Time frameworks don't run in Simulator at all).
 import { beginProtectionOperation, protectionOperationPending } from "@/lib/protectionOperation";
-import { cancelDeferredAppSelection, readDeferredAppSelection } from "@/lib/deferredAppSelection";
 import { refreshPremiumEntitlement } from "@/lib/premiumStore";
 import { readPremiumLedger, stopPremiumExceptionsBeforeDaily, cancelPremiumExceptionsAfterScheduleChange,
   restorePremiumExceptions, reconcilePremiumProtectedSelection } from "@/lib/premiumProtection";
@@ -143,6 +142,7 @@ function restoreSelection(id: string, previous: string | undefined): void {
 const BEDTIME_ACTIVITY_NAME = "curfy-bedtime";
 const SCHEDULED_SELECTION_ID_KEY = "curfy-scheduled-selection-id";
 const SETTINGS_COMMIT_KEY = "curfy-settings-commit-id";
+const DEFERRED_APP_SELECTION_KEY = "curfy-deferred-selection-v1";
 const BEDTIME_CLOCK_KEY = "curfy-bedtime-clock-window";
 
 type BedtimeClockWindow = { startMinute: number; endMinute: number };
@@ -288,7 +288,7 @@ export async function configureBedtimeBlocking(input: {
     }
     // Do not let a queued next-window app choice override a newly committed
     // immediate protection schedule. The owner must cancel the queue first.
-    if (readDeferredAppSelection()) {
+    if (DeviceActivity.userDefaultsGet<unknown>(DEFERRED_APP_SELECTION_KEY) != null) {
       throw new Error("Cancel your queued protected-app change before replacing the protection schedule.");
     }
     const pendingId = input.draftSelectionId ?? selectionIdForMode(input.mode);
@@ -630,7 +630,24 @@ function stopVerifiedBedtimeBlocking(now: Date): void {
   }
   // No future monitor may apply a stale queued selection after a deliberate
   // Stop Protection / Restart Setup. Clear this ONLY after native stop succeeded.
-  cancelDeferredAppSelection();
+  // Read/remove directly here so this core native wrapper does not import
+  // the separate Settings/StoreKit queue module during native recovery.
+  const deferred = DeviceActivity.userDefaultsGet<{ pendingSelectionId?: string }>(DEFERRED_APP_SELECTION_KEY);
+  if (deferred != null) {
+    DeviceActivity.userDefaultsRemove(DEFERRED_APP_SELECTION_KEY);
+    if (DeviceActivity.userDefaultsGet(DEFERRED_APP_SELECTION_KEY) != null) {
+      throw new Error("Protection stopped, but iOS couldn't clear a queued app change. Open Settings and retry.");
+    }
+    const id = deferred.pendingSelectionId;
+    if (typeof id === "string" && /^curfy-next-apps-[a-z0-9-]{8,70}$/.test(id)) {
+      const all = DeviceActivity.userDefaultsGet<Record<string, string>>("familyActivitySelectionIds");
+      if (all && typeof all === "object" && !Array.isArray(all)) {
+        const remaining = { ...all };
+        delete remaining[id];
+        DeviceActivity.userDefaultsSet("familyActivitySelectionIds", remaining);
+      }
+    }
+  }
   DeviceActivity.userDefaultsRemove(SCHEDULED_SELECTION_ID_KEY);
   DeviceActivity.userDefaultsRemove(BEDTIME_CLOCK_KEY);
 }
