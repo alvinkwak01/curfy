@@ -1,5 +1,8 @@
 # Curfy — current release gates
 
+**User update (Dec 3): installed TestFlight build 6.** This build number is user-reported, not independently confirmed against its signed binary/Git SHA. The newly committed shield changes (PR #7 head `7345e94a4c0d3d3b99f0bca5e60b0e188c3798b1`) were made **after** the user's build-6 report, so build 6 cannot be treated as verification of the fix. Do not repeat the earlier claim that they are on builds 4 or 5.
+
+
 ## 2026-12-03 — Shield-to-Curfy still FAILED on installed device
 
 **Physical report:** the protected-app shield offers only “Not now”; no direct Curfy action. Exact iOS version / TestFlight build number are currently unverified. This remains an OPEN/BLOCKING acceptance row even though prior unsigned Swift compilation passed. Earlier shield configuration showed the supported secondary “Open Curfy” only when iOS >=26.5 **and** persisted title matched exactly; the title check has now been removed. Native shield now always exposes the supported action on iOS >=26.5, and provides truthful “Go to Home Screen” and manual steps on older iOS. See [draft PR #7](https://github.com/alvinkwak01/curfy/pull/7); the fix has not reached a signed build. iOS 26.5+ button visibility and handoff must be demonstrated with screen recording. All commercial decisions (Free 1 app, Premium $5.99 once for multiple apps, 120s hold/15m exception) unchanged.
