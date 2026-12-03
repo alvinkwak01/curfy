@@ -1,5 +1,13 @@
 # Curfy — current handoff (read first)
 
+## 2026-12-03 — Owner reaffirmed Premium in first release
+
+**Explicit product decision:** Keep the approved $5.99 one-time non-consumable Curfy Premium purchase and multi-individual-app protection in version 1.0; Free still protects exactly one selected app. The earlier free-only launch fallback was **rejected**, not approved. Do not silently disable the paywall, change pricing, replace a two-minute hold, broaden Free, or submit publicly without owner authorization. App Review Guideline 4.10 remains a legitimate submission interpretation risk to review/clarify, not a decision to remove the existing feature.
+
+**UX work in draft [PR #7](https://github.com/alvinkwak01/curfy/pull/7)** (`feat/clear-protected-app-selection-20261203`, based on shield PR #6): Settings now displays tier eligibility, **saved vs pending** native app-selection counts, explicit change instructions, Apple picker Free/Premium header, invalid Free-multiple-app rejection, unsaved-change discard prompt, and a post-commit success confirmation. Premium Settings directs buyers to the selector; Home has a prominent Manage protected apps action. The native Apple Screen Time tokens and selection remain private. No Screen Time restriction, StoreKit purchase code or 120s/15m mechanic was changed. Three new React screen-level simulated tests were added; the first CI run on the draft at `a26f0f1` passed **395/395** with TypeScript, export, autolinking, native entitlement generation, and privacy checks. Newer commits still require their own CI conclusion; all physical iPhone paths and paid purchase still require actual device verification.
+
+**Native code checkpoint:** [PR #6 unsigned Xcode compile workflow](https://github.com/alvinkwak01/curfy/actions/runs/46983549017) completed **SUCCESS** on `macos-26` with a supported iOS SDK, CocoaPods and Xcode compilation of the app and all three extensions. This is not a signed device test. Existing TestFlight 1.0.0 (4) remains installed but **does not contain PR #6 or PR #7**.
+
 ## Live checkpoint — 2026-12-02 (supersedes older 'no signed build' claims below)
 
 **Do not redo closed checks. Do not submit publicly without explicit owner approval.**
