@@ -123,6 +123,28 @@ export function cancelDeferredAppSelection(): void {
   catch { /* no effect on live protection */ }
 }
 
+/** Recovery for a malformed App Group queue record. Never touches saved
+ * app tokens, native shields, daily monitor, or valid pending selections.
+ * The user must explicitly choose this recovery action in Settings.
+ */
+export function discardInvalidDeferredAppSelection(): void {
+  const raw = DeviceActivity.userDefaultsGet<unknown>(DEFERRED_SELECTION_KEY);
+  if (raw == null) return;
+  try {
+    if (readDeferredAppSelection()) {
+      throw new Error("The scheduled change is valid. Use Cancel scheduled change instead.");
+    }
+  } catch (error) {
+    if (error instanceof Error && error.message.startsWith("The scheduled change is valid")) throw error;
+    // A malformed record cannot be trusted to identify private token IDs.
+    // Removing only the queue marker leaves the live saved app untouched.
+  }
+  DeviceActivity.userDefaultsRemove(DEFERRED_SELECTION_KEY);
+  if (DeviceActivity.userDefaultsGet<unknown>(DEFERRED_SELECTION_KEY) != null) {
+    throw new Error("iOS didn't clear the invalid queued change. Please retry.");
+  }
+}
+
 /** Foreground recovery if the system's interval-end callback was delayed.
  * Never switch the native selection while the user is inside a bedtime window;
  * that handoff is owned by the native monitor extension at its start/end.
