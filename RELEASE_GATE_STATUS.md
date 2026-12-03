@@ -1,5 +1,11 @@
 # Curfy — current release gates
 
+## 2026-12-03 — Premium-first owner decision and app-selection UX
+
+**Premium is confirmed in the first release.** Owner explicitly declined the free-only recommendation. Keep the existing $5.99 one-time purchase and multi-app tier, Free one app. The Apple Guideline 4.10 interpretation is an App Review risk requiring review, not permission to silently remove Premium. Signed StoreKit purchase/restore/refund and per-app native hold/reblock still need physical proof.
+
+**App-selection UX:** [draft PR #7](https://github.com/alvinkwak01/curfy/pull/7) makes saved selections distinct from Apple picker drafts, shows Free/Premium limits, offers a discoverable Change protected apps flow, warns on unsaved exits, and confirms only after native save. [PR #6 unsigned native compile](https://github.com/alvinkwak01/curfy/actions/runs/46983549017) **PASS** on modern Xcode (app + 3 extensions). First PR #7 CI at commit `a26f0f1` passed 395/395 tests; rerun after subsequent commits before marking latest source green. Neither PR has entered TestFlight; do not claim real-device acceptance. No EAS build or public submission authorized.
+
 ## 2026-12-02 — Release gate summary (newer than the November 24 table below)
 
 | Gate | Status | Actual evidence / next requirement |
