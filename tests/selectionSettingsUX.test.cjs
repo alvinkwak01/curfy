@@ -12,6 +12,8 @@ global.IS_REACT_ACT_ENVIRONMENT = true;
 async function fixture({ entitlement = "free", failSave = false, unavailableNative = false, insideBedtime = false, failQueue = false } = {}) {
   let committedCount = 1;
   let draftCount = 1;
+  let committedRevision = 1;
+  let draftRevision = 1;
   let saveCalls = 0;
   let queued = null;
   let queueCalls = 0;
@@ -51,7 +53,7 @@ async function fixture({ entitlement = "free", failSave = false, unavailableNati
     },
     "@/context/PremiumContext": { usePremium: () => ({ entitlement }) },
     "@/context/SleepContext": { useSleep: () => ({
-      saveSettings: async () => { saveCalls++; if (failSave) throw Error("iOS rejected protection update"); committedCount = draftCount; },
+      saveSettings: async () => { saveCalls++; if (failSave) throw Error("iOS rejected protection update"); committedCount = draftCount; committedRevision = draftRevision; },
       bedtime: "23:00", wakeTime: "06:00", protectionRoutine: "evening",
       blockMode: "custom", userName: "", motivation: "",
       signOut: async () => {}, deleteAccount: async () => {},
@@ -83,8 +85,8 @@ async function fixture({ entitlement = "free", failSave = false, unavailableNati
       BLOCK_MODE_PRESETS: [{ id: "custom", icon: "shield-outline", title: "Chosen apps" }],
       getSelectionCount: () => { if (unavailableNative) throw Error("Native selection unavailable"); return committedCount; },
       draftSelectionIdForMode: () => "curfy-draft",
-      prepareSelectionDraft: () => { draftCount = committedCount; },
-      selectionDraftChanged: () => draftCount !== committedCount,
+      prepareSelectionDraft: () => { draftCount = committedCount; draftRevision = committedRevision; },
+      selectionDraftChanged: () => draftCount !== committedCount || draftRevision !== committedRevision,
       selectionIdForMode: () => "curfy-block-custom",
       activeExceptionExpiresAt: () => null,
       getScreenTimeAccessStatus: () => "authorized",
@@ -143,8 +145,9 @@ async function fixture({ entitlement = "free", failSave = false, unavailableNati
   const openPicker = async () => {
     await act(async () => button("Change protected apps").props.onPress());
   };
-  const changeSelection = async count => {
+  const changeSelection = async (count, replacement = false) => {
     draftCount = count;
+    if (replacement) draftRevision++;
     await act(async () => {
       const picker = node(n => n.type === "NativePicker");
       picker.props.onSelectionChange({ nativeEvent: metadata(count) });
@@ -262,26 +265,33 @@ test("Settings remains accessible when native app metadata cannot be read", asyn
   await f.close();
 });
 
-test("during bedtime a Free app change is scheduled, not an unlock or immediate replacement", async () => {
+test("Free app replacement during bedtime queues without the 120-second hold", async () => {
   const f = await fixture({ entitlement: "free", insideBedtime: true });
   await f.openPicker();
-  await f.changeSelection(1);
-  // Same count but different opaque token selection: the real picker detects
-  // changed native token data, not just count. This fixture uses count to
-  // simulate a replacement with two apps on Premium below.
+  await f.changeSelection(1, true); // One app replaced by another opaque token.
+  assert.match(f.text(), /NOT SAVED YET/);
+  await f.save();
+  assert.equal(f.queueCalls, 1);
+  assert.equal(f.saveCalls, 0, "Queuing must not replace the existing native shield");
+  assert.equal(f.committedCount, 1);
+  assert.match(f.text(), /SCHEDULED FOR NEXT BEDTIME/);
+  assert.ok(f.calls.some(x => x.title === "App changes scheduled"));
   await f.close();
-  const g = await fixture({ entitlement: "owned", insideBedtime: true });
-  await g.openPicker();
-  await g.changeSelection(2);
-  await g.save();
-  assert.equal(g.queueCalls, 1);
-  assert.equal(g.saveCalls, 0, "A queued edit must not reschedule or clear any native shields");
-  assert.equal(g.committedCount, 1, "Live protected apps must stay unchanged until the native boundary");
-  assert.match(g.text(), /SCHEDULED FOR NEXT BEDTIME/);
-  const confirmation = g.calls.find(x => x.title === "App changes scheduled");
+});
+
+test("Premium addition is queued without cancelling any existing protected app", async () => {
+  const f = await fixture({ entitlement: "owned", insideBedtime: true });
+  await f.openPicker();
+  await f.changeSelection(2);
+  await f.save();
+  assert.equal(f.queueCalls, 1);
+  assert.equal(f.saveCalls, 0);
+  assert.equal(f.committedCount, 1);
+  assert.match(f.text(), /SCHEDULED FOR NEXT BEDTIME/);
+  const confirmation = f.calls.find(x => x.title === "App changes scheduled");
   assert.ok(confirmation);
   assert.match(confirmation.message, /current apps stay protected/);
-  await g.close();
+  await f.close();
 });
 
 test("a failed scheduled edit never claims to change the protected apps", async () => {
