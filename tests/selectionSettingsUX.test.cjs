@@ -43,6 +43,10 @@ async function fixture({ entitlement = "free" } = {}) {
     "@/components/TimePicker": { TimePicker: () => null },
     "@/components/PremiumSettings": { PremiumSettings: () => null },
     "@/components/LeaderboardConsent": { LeaderboardSettings: () => null },
+    "@/modules/curfy-protected-apps": {
+      CurfyAppLabel: "NativeAppLabel",
+      readProtectedAppChoices: () => ({ count: committedCount, revision: "a".repeat(64) }),
+    },
     "@/context/PremiumContext": { usePremium: () => ({ entitlement }) },
     "@/context/SleepContext": { useSleep: () => ({
       saveSettings: async () => { saveCalls++; committedCount = draftCount; },
@@ -138,6 +142,7 @@ async function fixture({ entitlement = "free" } = {}) {
   const close = async () => { await act(async () => root.unmount()); };
 
   return { openPicker, changeSelection, save, close, text, button, calls,
+    savedAppLabels: () => root.root.findAll(n => n.type === "NativeAppLabel").length,
     get committedCount() { return committedCount; },
     get saveCalls() { return saveCalls; },
   };
@@ -147,6 +152,7 @@ test("free selection shows the one-app limit; a multiple-app draft never replace
   const f = await fixture({ entitlement: "free" });
   assert.match(f.text(), /FREE · ONE APP/);
   assert.match(f.text(), /Saved selection: 1 app/);
+  assert.equal(f.savedAppLabels(), 1, "One committed native app label is visible");
   await f.openPicker();
   await f.changeSelection(3);
   assert.match(f.text(), /Saved selection: 1 app/);
@@ -166,11 +172,13 @@ test("Premium saves multiple chosen apps and confirms only after the native comm
   await f.changeSelection(3);
   assert.match(f.text(), /Saved selection: 1 app/);
   assert.match(f.text(), /Draft: 3 apps/);
+  assert.equal(f.savedAppLabels(), 1, "Draft should not appear in the saved native app list");
   assert.equal(f.committedCount, 1, "Native committed selection remains intact before Save");
   await f.save();
   assert.equal(f.saveCalls, 1);
   assert.equal(f.committedCount, 3);
   assert.match(f.text(), /Saved selection: 3 apps/);
+  assert.equal(f.savedAppLabels(), 3, "Committed Premium apps appear with native labels");
   const confirmed = f.calls.find(x => x.title === "Protection updated");
   assert.ok(confirmed, "Show explicit confirmation after a committed protection update");
   assert.match(confirmed.message, /Saved 3 protected apps/);
