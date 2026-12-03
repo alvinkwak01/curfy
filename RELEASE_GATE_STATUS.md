@@ -1,5 +1,14 @@
 # Curfy — current release gates
 
+## 2026-12-03 — Settings hold restriction redesign, source implemented; native QA open
+
+**Original UX problem confirmed in live code:** `allowProtectionReconfiguration` disallowed every native protection change during bedtime unless a Free exception or *all* Premium app exceptions were active. This was intended as an anti-bypass, but required hours of accumulated holds simply to edit a list. User explicitly requested a high-quality fix without wasting additional paid builds.
+
+**New behavior in draft PR #7:** A protected-app-only picker edit can be queued for NEXT bedtime without any hold. The current shield, saved selection, schedule and earned exceptions are unchanged. The native ActivityMonitor extension commits the queued opaque tokens at the current daily end or before the next interval start if the end callback was missed. Native/JS readback, recovery, explicit cancellation and conflicting-save guard added. App changes (both additions and removals) are deferred, because immediate new shields would lack independently verified per-app hold tickets. Other protection schedule edits still retain their existing no-bypass restriction; profile edits do not reschedule. No removal is applied immediately without existing escape behavior.
+
+**Status:** SOURCE IMPLEMENTED; **NOT SIGNED-DEVICE VERIFIED / NOT RELEASE READY**. Require PASS on latest full TypeScript/unit/export/native Swift app + extensions CI, then ONE consolidated signed TestFlight preview with app closed for deferred boundary test and shield-to-Curfy handoff test. Document build number/SHA, iOS version, videos and results. Previous build 6 lacks these new edits. Public review remains blocked by physical behavior, billing acceptance and guideline 4.10 policy risk. No EAS build initiated; no main merge.
+
+
 **User update (Dec 3): installed TestFlight build 6.** This build number is user-reported, not independently confirmed against its signed binary/Git SHA. The newly committed shield changes (PR #7 head `7345e94a4c0d3d3b99f0bca5e60b0e188c3798b1`) were made **after** the user's build-6 report, so build 6 cannot be treated as verification of the fix. Do not repeat the earlier claim that they are on builds 4 or 5.
 
 
