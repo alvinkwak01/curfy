@@ -463,6 +463,8 @@ test("app selection management stays visible and distinguishes Free from Premium
   assert.match(settings, /Save changes/);
   assert.match(settings, /Alert\.alert\("Protection updated"/);
   assert.match(settings, /pickerVerificationFailed\.current/);
+  const root = source("app/_layout.tsx");
+  assert.match(root, /name="settings"[\s\S]*?gestureEnabled: false/, "Settings must not swipe-dismiss an unsaved draft");
   assert.ok(settings.indexOf('<Text style={styles.label}>PROTECTED APPS</Text>') <
     settings.indexOf("<LeaderboardSettings />"), "Protected Apps is near the top of Settings");
   const draftUpdater = settings.slice(settings.indexOf("const applySelectionMetadata"), settings.indexOf("const handleSelectionChange"));
