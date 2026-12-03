@@ -1,5 +1,10 @@
 # Curfy — current release gates
 
+## 2026-12-03 — Final source preflight for deferred protected-app editing
+
+**Verified at code SHA `fd5e9b293fd99d97ab435f2190db964f573a4484`:** [GitHub Actions 47216621376](https://github.com/alvinkwak01/curfy/actions/runs/47216621376) completed SUCCESS in `typescript-and-unit` with **418/418 tests passed**, TypeScript, release-mode iOS JS export, Expo Doctor **18/18**, module autolinking, generated 4-target native entitlements and privacy checks. The macOS native Swift compilation was SKIPPED for this run, intentionally avoiding repetitive macOS builds during implementation. One **final unsigned native compile** is opt-in via `[native-ci]` on the next PR push; it must pass before a signed TestFlight build is proposed. Current/previous TestFlight build 6 does not include these commits. CI is NOT signed real-iPhone validation. No EAS credits spent, main merge or public submission.
+
+
 ## 2026-12-03 — Settings hold restriction redesign, source implemented; native QA open
 
 **Original UX problem confirmed in live code:** `allowProtectionReconfiguration` disallowed every native protection change during bedtime unless a Free exception or *all* Premium app exceptions were active. This was intended as an anti-bypass, but required hours of accumulated holds simply to edit a list. User explicitly requested a high-quality fix without wasting additional paid builds.
