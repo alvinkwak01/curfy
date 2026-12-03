@@ -1,5 +1,8 @@
 # Curfy — current handoff (read first)
 
+**User update (Dec 3): installed TestFlight build 6.** This build number is user-reported, not independently confirmed against its signed binary/Git SHA. The newly committed shield changes (PR #7 head `7345e94a4c0d3d3b99f0bca5e60b0e188c3798b1`) were made **after** the user's build-6 report, so build 6 cannot be treated as verification of the fix. Do not repeat the earlier claim that they are on builds 4 or 5.
+
+
 ## 2026-12-03 — Physical blocker: shield offers only “Not now” (OPEN)
 
 **User-reported on installed iPhone:** opening a protected app still shows a Curfy shield with only “Not now”; no direct “Open Curfy” button. This is a **failed end-to-end UX gate**, regardless of prior tests or unsigned Xcode compilation. The exact iPhone iOS version and installed TestFlight build number have NOT been verified. Do not attribute the result conclusively to old iOS until these are recorded.
