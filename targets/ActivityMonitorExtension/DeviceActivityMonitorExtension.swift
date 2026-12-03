@@ -76,6 +76,11 @@ class DeviceActivityMonitorExtension: DeviceActivityMonitor {
       return
     }
     userDefaults?.removeObject(forKey: deferredSelectionKey)
+    if userDefaults?.dictionary(forKey: deferredSelectionKey) == nil {
+      // This immutable staging identifier is no longer needed once the
+      // committed selection is verified. Never erase current app tokens.
+      removeFamilyActivitySelectionById(id: pendingId)
+    }
     logger.log("Applied deferred Curfy app selection at a native window boundary")
   }
 
