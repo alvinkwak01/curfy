@@ -78,33 +78,43 @@ func buildShield(placeholders: [String: String?], config: [String: Any]?)
 
   CFPreferencesAppSynchronize(kCFPreferencesCurrentApplication)
 
-  if let config = config {
-    let backgroundColor = getColor(color: config["backgroundColor"] as? [String: Double])
+  // A running iOS shield must always explain how the user can reach Curfy,
+  // even if a previous installation left no saved appearance configuration.
+  let config = config ?? [:]
+  let backgroundColor = getColor(color: config["backgroundColor"] as? [String: Double])
+    ?? UIColor(red: 8 / 255, green: 8 / 255, blue: 16 / 255, alpha: 1)
 
-    let title = config["title"] as? String
-    let titleColor = getColor(color: config["titleColor"] as? [String: Double])
+  let title = config["title"] as? String ?? "Blocked by Curfy"
+  let titleColor = getColor(color: config["titleColor"] as? [String: Double]) ?? .white
 
-    let subtitle = config["subtitle"] as? String
-    let subtitleColor = getColor(color: config["subtitleColor"] as? [String: Double])
+  var subtitle: String
+  let subtitleColor = getColor(color: config["subtitleColor"] as? [String: Double])
+    ?? UIColor(red: 183 / 255, green: 186 / 255, blue: 219 / 255, alpha: 1)
 
-    let primaryButtonLabel = config["primaryButtonLabel"] as? String
-    let primaryButtonLabelColor = getColor(
-      color: config["primaryButtonLabelColor"] as? [String: Double])
-    let primaryButtonBackgroundColor = getColor(
-      color: config["primaryButtonBackgroundColor"] as? [String: Double])
+  var primaryButtonLabel: String
+  let primaryButtonLabelColor = getColor(
+    color: config["primaryButtonLabelColor"] as? [String: Double]) ?? .white
+  let primaryButtonBackgroundColor = getColor(
+    color: config["primaryButtonBackgroundColor"] as? [String: Double])
+    ?? UIColor(red: 24 / 255, green: 27 / 255, blue: 49 / 255, alpha: 1)
 
-    var secondaryButtonLabel = config["secondaryButtonLabel"] as? String
-    var secondaryButtonLabelColor = getColor(
-      color: config["secondaryButtonLabelColor"] as? [String: Double]
-    )
-    // iOS 26.5 added a supported handoff to the controlling app. Keep the
-    // existing primary dismissal and all existing branding/copy unchanged.
-    if #available(iOS 26.5, *), title == "Blocked by Curfy" {
-      secondaryButtonLabel = "Open Curfy"
-      // The shield has a fixed dark background even in light appearance.
-      // Do not inherit UIColor.label, which can become black/invisible.
-      secondaryButtonLabelColor = getColor(color: config["iconTint"] as? [String: Double]) ?? .white
-    }
+  var secondaryButtonLabel: String? = nil
+  var secondaryButtonLabelColor: UIColor? = nil
+
+  if #available(iOS 26.5, *) {
+    // iOS 26.5+ supports system-managed handoff to Curfy. Always show the
+    // secondary action for OUR shield, regardless of stale text in UserDefaults.
+    primaryButtonLabel = "Not now"
+    secondaryButtonLabel = "Open Curfy"
+    subtitle = "Tap Open Curfy, choose your app, then hold for 120 seconds."
+    secondaryButtonLabelColor = getColor(color: config["iconTint"] as? [String: Double]) ?? .white
+  } else {
+    // Older iOS does NOT have an approved shield-to-app response. A button
+    // claiming to launch Curfy would be fake. Closing the blocked app is the
+    // supported step; the user then opens Curfy manually from Home.
+    primaryButtonLabel = "Go to Home Screen"
+    subtitle = "To unlock: go Home, open Curfy, choose your app, and hold for 120 seconds."
+  }
 
     let shield = ShieldConfiguration(
       backgroundBlurStyle: config["backgroundBlurStyle"] != nil
@@ -122,9 +132,6 @@ func buildShield(placeholders: [String: String?], config: [String: Any]?)
     logger.log("shield initialized")
 
     return shield
-  }
-
-  return ShieldConfiguration()
 }
 
 // Override the functions below to customize the shields used in various situations.

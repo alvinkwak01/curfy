@@ -134,7 +134,7 @@ test("Settings only reschedules native protection when its protected fields chan
 });
 test("The Apple shield never promises an unsupported automatic Curfy launch", () => {
   const screenTime = source("lib/screenTime.ts");
-  assert.match(screenTime, /primaryButtonLabel:\s*"Not now"/);
+  assert.match(screenTime, /primaryButtonLabel:\s*"Go to Home Screen"/);
   assert.match(screenTime, /behavior:\s*"close"/);
   assert.doesNotMatch(screenTime, /behavior:\s*"openApp"/);
 });
@@ -434,12 +434,47 @@ test("shield offers native controlling-app handoff only on supported iOS without
   const fs = require("node:fs"), path = require("node:path");
   const action = fs.readFileSync(path.join(__dirname,"../targets/ShieldAction/ShieldActionExtension.swift"),"utf8");
   const config = fs.readFileSync(path.join(__dirname,"../targets/ShieldConfiguration/ShieldConfigurationExtension.swift"),"utf8");
-  assert.match(config, /if #available\(iOS 26\.5, \*\), title == "Blocked by Curfy"/);
+  assert.match(config, /if #available\(iOS 26\.5, \*\)/);
+  assert.doesNotMatch(config, /title == "Blocked by Curfy"/, "A stale title must not hide supported Open Curfy");
   assert.match(config, /secondaryButtonLabel = "Open Curfy"/);
+  assert.match(config, /subtitle = "Tap Open Curfy, choose your app, then hold for 120 seconds\."/);
+  assert.match(config, /primaryButtonLabel = "Not now"/);
+  assert.match(config, /primaryButtonLabel = "Go to Home Screen"/);
+  assert.match(config, /subtitle = "To unlock: go Home, open Curfy, choose your app, and hold for 120 seconds\."/);
+  assert.match(config, /let config = config \?\? \[:\]/, "Missing saved shield UI must still display Curfy instructions");
+  assert.match(config, /var secondaryButtonLabel: String\? = nil/, "No nonfunctional second button on unsupported iOS");
+  const screenTime = fs.readFileSync(path.join(__dirname,"../lib/screenTime.ts"),"utf8");
+  assert.match(screenTime, /To unlock: go Home, open Curfy, choose your app, and hold for 120 seconds\./);
   assert.match(config, /secondaryButtonLabelColor = getColor\(color: config\["iconTint"\]/);
   const handoff = action.slice(action.indexOf("if action == .secondaryButtonPressed"), action.indexOf("if let shieldActionConfig"));
   assert.match(handoff, /if #available\(iOS 26\.5, \*\)/);
   assert.match(handoff, /completionHandler\(\.openParentalControlsApp\)/);
   assert.match(handoff, /completionHandler\(\.none\)/);
   assert.doesNotMatch(handoff, /unblock|Whitelist|resetBlocks|openUrl/);
+});
+
+
+test("app selection management stays visible and distinguishes Free from Premium", () => {
+  const home = source("app/(tabs)/index.tsx");
+  const settings = source("app/settings.tsx");
+  const premium = source("components/PremiumSettings.tsx");
+
+  assert.match(home, /accessibilityLabel="Manage protected apps"/);
+  assert.match(home, /entitlement === "owned"/);
+  assert.match(settings, /PREMIUM ACTIVE · MULTIPLE APPS/);
+  assert.match(settings, /FREE · ONE APP/);
+  assert.match(settings, /Saved selection: /);
+  assert.match(settings, /NOT SAVED YET/);
+  assert.match(settings, /Change protected apps/);
+  assert.match(settings, /Save changes/);
+  assert.match(settings, /Alert\.alert\("Protection updated"/);
+  assert.match(settings, /pickerVerificationFailed\.current/);
+  const root = source("app/_layout.tsx");
+  assert.match(root, /name="settings"[\s\S]*?gestureEnabled: false/, "Settings must not swipe-dismiss an unsaved draft");
+  assert.ok(settings.indexOf('<Text style={styles.label}>PROTECTED APPS</Text>') <
+    settings.indexOf("<LeaderboardSettings />"), "Protected Apps is near the top of Settings");
+  const draftUpdater = settings.slice(settings.indexOf("const applySelectionMetadata"), settings.indexOf("const handleSelectionChange"));
+  assert.match(draftUpdater, /setDraftAppCount/);
+  assert.doesNotMatch(draftUpdater, /setAppCounts/, "Picker events must not overwrite the committed app count");
+  assert.match(premium, /Scroll to Protected Apps/);
 });

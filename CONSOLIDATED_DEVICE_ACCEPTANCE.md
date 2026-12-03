@@ -1,4 +1,16 @@
 # Curfy — one consolidated signed-device acceptance
+
+## Added 2026-12-03 — Queued protected-app edit acceptance (must run on a signed device)
+
+Verify on the NEXT TestFlight build after the deferred-selection changes, not user-reported build 6. **Free:** at 5:45 a.m. (or a deliberately shortened window ending soon), select B to replace blocked A and tap Save. Expect a visible "Scheduled for next bedtime" confirmation; A stays shielded until the window ends and B is not unexpectedly shielded yet. Force-quit Curfy. After the actual cutoff, A must be available; at the next bedtime, **B** must be shielded with Curfy terminated and the standard hold must unlock only B. **Premium:** queue A+B→A+B+C and A+B→B; tonight A/B and any still-earned independent exceptions remain in place; at next bedtime only new chosen apps are shielded, and each has an independent 120s hold and up-to-15min reblock. No unshield-on-save or new orphan shield. Test pending cancellation, replacing a pending edit, permission revoke/re-authorize, a stopped monitor, app restart, device reboot, DST/time-zone changes and a callback delayed until the next start. Verify native opaque token data is not exposed to JS/backend and no queued change silently becomes a currently protected app in Settings. A recorded native callback delay is not a "6:00:00 exact" guarantee.
+
+**Hard gate:** if any queued edit appears applied immediately, releases an app during the current window, fails to activate by the next supported system callback, or overrides a later separately approved selection, stop and fix before another signed build. Also verify the native iOS >=26.5 "Open Curfy" secondary shield action on this same new build (build 6 is not evidence). Collect exact iPhone model/iOS, build, SHA, timestamps and screen recordings.
+
+
+## 2026-12-03 — Shield handoff is a hard blocker
+
+A tester reported an installed shield with **only “Not now”** and no obvious way into Curfy. This does NOT pass. Record iPhone iOS version and TestFlight build number before attributing it to OS availability. In the next signed build containing the revised ShieldConfiguration extension: on **iOS 26.5+**, verify the shield shows “Open Curfy” as the secondary button (regardless of its previously persisted title), that the button launches Curfy from terminated/background states, and that it never unshields the protected app by itself. On **older iOS**, verify a clear “Go to Home Screen” action plus manual Curfy instructions; do not promise direct launch. On both, complete original 120s hold and independent re-shield and verify the correct selected app, including Curfy terminated. Screenshot both actions and record exact observed behavior. No unsigned compiler/test assertion closes this gate.
+
 Updated 2026-11-24. ALL rows below are NOT TESTED on the new code. Source mocks and unsigned simulator compilation do not pass these gates.
 
 ## Before authorizing a signed build

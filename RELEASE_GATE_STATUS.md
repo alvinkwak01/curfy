@@ -1,4 +1,50 @@
 # Curfy — current release gates
+
+## 2026-12-03 — Final source preflight for deferred protected-app editing
+
+**Verified at code SHA `fd5e9b293fd99d97ab435f2190db964f573a4484`:** [GitHub Actions 47216621376](https://github.com/alvinkwak01/curfy/actions/runs/47216621376) completed SUCCESS in `typescript-and-unit` with **418/418 tests passed**, TypeScript, release-mode iOS JS export, Expo Doctor **18/18**, module autolinking, generated 4-target native entitlements and privacy checks. The macOS native Swift compilation was SKIPPED for this run, intentionally avoiding repetitive macOS builds during implementation. One **final unsigned native compile** is opt-in via `[native-ci]` on the next PR push; it must pass before a signed TestFlight build is proposed. Current/previous TestFlight build 6 does not include these commits. CI is NOT signed real-iPhone validation. No EAS credits spent, main merge or public submission.
+
+
+## 2026-12-03 — Settings hold restriction redesign, source implemented; native QA open
+
+**Original UX problem confirmed in live code:** `allowProtectionReconfiguration` disallowed every native protection change during bedtime unless a Free exception or *all* Premium app exceptions were active. This was intended as an anti-bypass, but required hours of accumulated holds simply to edit a list. User explicitly requested a high-quality fix without wasting additional paid builds.
+
+**New behavior in draft PR #7:** A protected-app-only picker edit can be queued for NEXT bedtime without any hold. The current shield, saved selection, schedule and earned exceptions are unchanged. The native ActivityMonitor extension commits the queued opaque tokens at the current daily end or before the next interval start if the end callback was missed. Native/JS readback, recovery, explicit cancellation and conflicting-save guard added. App changes (both additions and removals) are deferred, because immediate new shields would lack independently verified per-app hold tickets. Other protection schedule edits still retain their existing no-bypass restriction; profile edits do not reschedule. No removal is applied immediately without existing escape behavior.
+
+**Status:** SOURCE IMPLEMENTED; **NOT SIGNED-DEVICE VERIFIED / NOT RELEASE READY**. Require PASS on latest full TypeScript/unit/export/native Swift app + extensions CI, then ONE consolidated signed TestFlight preview with app closed for deferred boundary test and shield-to-Curfy handoff test. Document build number/SHA, iOS version, videos and results. Previous build 6 lacks these new edits. Public review remains blocked by physical behavior, billing acceptance and guideline 4.10 policy risk. No EAS build initiated; no main merge.
+
+
+**User update (Dec 3): installed TestFlight build 6.** This build number is user-reported, not independently confirmed against its signed binary/Git SHA. The newly committed shield changes (PR #7 head `7345e94a4c0d3d3b99f0bca5e60b0e188c3798b1`) were made **after** the user's build-6 report, so build 6 cannot be treated as verification of the fix. Do not repeat the earlier claim that they are on builds 4 or 5.
+
+
+## 2026-12-03 — Shield-to-Curfy still FAILED on installed device
+
+**Physical report:** the protected-app shield offers only “Not now”; no direct Curfy action. Exact iOS version / TestFlight build number are currently unverified. This remains an OPEN/BLOCKING acceptance row even though prior unsigned Swift compilation passed. Earlier shield configuration showed the supported secondary “Open Curfy” only when iOS >=26.5 **and** persisted title matched exactly; the title check has now been removed. Native shield now always exposes the supported action on iOS >=26.5, and provides truthful “Go to Home Screen” and manual steps on older iOS. See [draft PR #7](https://github.com/alvinkwak01/curfy/pull/7); the fix has not reached a signed build. iOS 26.5+ button visibility and handoff must be demonstrated with screen recording. All commercial decisions (Free 1 app, Premium $5.99 once for multiple apps, 120s hold/15m exception) unchanged.
+
+
+## 2026-12-03 — Premium-first owner decision and app-selection UX
+
+**Premium is confirmed in the first release.** Owner explicitly declined the free-only recommendation. Keep the existing $5.99 one-time purchase and multi-app tier, Free one app. The Apple Guideline 4.10 interpretation is an App Review risk requiring review, not permission to silently remove Premium. Signed StoreKit purchase/restore/refund and per-app native hold/reblock still need physical proof.
+
+**App-selection UX:** [draft PR #7](https://github.com/alvinkwak01/curfy/pull/7) makes saved selections distinct from Apple picker drafts, shows Free/Premium limits, offers a discoverable Change protected apps flow, warns on unsaved exits, and confirms only after native save. [PR #6 unsigned native compile](https://github.com/alvinkwak01/curfy/actions/runs/46983549017) **PASS** on modern Xcode (app + 3 extensions). First PR #7 CI at commit `a26f0f1` passed 395/395 tests; rerun after subsequent commits before marking latest source green. Neither PR has entered TestFlight; do not claim real-device acceptance. No EAS build or public submission authorized.
+
+## 2026-12-02 — Release gate summary (newer than the November 24 table below)
+
+| Gate | Status | Actual evidence / next requirement |
+|---|---|---|
+| Reproducible code / build | **PASS for build 4** | Mac 392 tests/TypeScript/EAS archive preflight; EAS production iOS build 1.0.0 (4) and App Store Connect automatic upload succeeded |
+| Installed OS shield | **PARTIAL physical PASS** | Owner installed via TestFlight and photographed Curfy's shield over one selected iPhone app. This proves the visible shield, not its timing, exact entitlement profile, or independent background reliability |
+| Shield-to-hold UX | **OPEN** | Screenshot has only “Not now”. Native “Open Curfy” action is iOS 26.5+ only; device OS unrecorded. Proposed copy correction in draft PR #6 not present in build 4, not Swift-compiled or device-verified |
+| Full escape and automatic reblock | **BLOCKER / NOT TESTED** | Physical uninterrupted 120-second hold, early-release reset, chosen-app 15-minute access, re-shield while Curfy is closed, cutoff at 6am |
+| Premium / App Review policy | **BLOCKER / DECISION REQUIRED** | $5.99 one-time multi-app shield purchase is in source and App Store Connect. Apple's current Guideline 4.10 expressly prohibits monetizing Screen Time APIs. Apple interpretation or owner-approved non-monetized release scope required before public submission |
+| Signed StoreKit / multi-app isolation | **BLOCKER / NOT TESTED** | TestFlight sandbox purchase/pending/cancel/restore/refund; multiple chosen apps and independent native reblocks |
+| Consent, deletion and public leaderboard | **PARTIAL** | Historical backend migrations/live deletion tests + client/CI tests; device consent/leave/report/block and operator handling must pass |
+| Metadata, privacy, legal, accessibility | **OPEN** | Real screenshots, age rating, IAP screenshot if used, policy/site/device links, region compliance, final App Privacy; small-device/VoiceOver/accessibility accommodation |
+| CI for PR #6 | **PASS source-level, NOT native-device** | GitHub Actions run 46974491353 SUCCESS: 392/392 tests, TypeScript, iOS export, Expo Doctor 18/18, autolinking, iOS prebuild, generated entitlements and privacy checks; macOS Swift compile job was intentionally skipped |
+| Public App Store submission | **NOT AUTHORIZED** | App Store Connect/TestFlight upload is not a public submission; manual release is configured |
+
+Primary gate: **do not submit until the hold/reblock is demonstrated on a physical device and Screen Time monetization approach is resolved.** A new EAS build requires owner's explicit approval. Previous Apple portal capability checkbox, provisioning setup, 392 tests, dependency clean install and archive checks should not be re-requested without a code change justifying them.
+
 Updated 2026-11-24. Draft PR #2, `feat/ios-shield-from-august` → `backup/local-curfy-august`. Read CURRENT_HANDOFF.md first. Historical checkpoints remain in Git and the handoff; this register describes current evidence only.
 
 **NOT App Store-ready. No signed candidate has been requested.**

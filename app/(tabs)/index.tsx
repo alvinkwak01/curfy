@@ -1,6 +1,7 @@
 import { StarBackground } from "@/components/StarBackground";
 import { Colors, Fonts } from "@/constants/theme";
 import { useSleep } from "@/context/SleepContext";
+import { usePremium } from "@/context/PremiumContext";
 import {
   CurfyAppLabel,
   readProtectedAppChoices,
@@ -70,6 +71,7 @@ function getMoodMessage(streak: number, unlocks: number): string {
 
 export default function Home() {
   const { userName, streak, todayUnlocks, bedtime, wakeTime, blockMode, sleepLog } = useSleep();
+  const { entitlement } = usePremium();
   const [minsLeft, setMinsLeft] = useState(minutesUntil(bedtime));
   // Apple's SwiftUI Label(ApplicationToken) shows the real chosen app icon
   // and name without handing its identifier to React Native.
@@ -136,6 +138,8 @@ export default function Home() {
         <Animated.View entering={FadeIn.duration(600)} style={styles.headerRow}>
           <Text style={styles.greeting}>{getGreeting(userName)}</Text>
           <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Open Curfy Settings"
             onPress={() => {
               Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
               router.push("/settings");
@@ -189,7 +193,9 @@ export default function Home() {
               <Text style={styles.escapeHint}>
                 {protectionStatus === "permission-required"
                   ? "Screen Time permission is needed. Open Settings to grant access."
-                  : "Choose exactly one individual app in Settings (no categories or websites)."}
+                  : entitlement === "owned"
+                    ? "Choose individual apps in Settings. Premium can protect multiple apps."
+                    : "Choose one individual app in Settings. Premium can protect multiple apps."}
               </Text>
             </TouchableOpacity>
           ) : (
@@ -245,6 +251,18 @@ export default function Home() {
             </View>
           )
         )}
+
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel="Manage protected apps"
+          accessibilityHint="Open Settings to view or change your saved app selection"
+          onPress={() => router.push("/settings")}
+          style={styles.manageAppsRow}
+        >
+          <Ionicons name="apps-outline" size={18} color={Colors.primaryCyan} />
+          <Text style={styles.manageAppsText}>Manage protected apps</Text>
+          <Ionicons name="chevron-forward" size={18} color={Colors.primaryCyan} />
+        </TouchableOpacity>
 
         <Animated.View entering={FadeInDown.duration(500).delay(200)} style={styles.messageSection}>
           <Text style={styles.moodMessage}>{getMoodMessage(streak, todayUnlocks)}</Text>
@@ -319,6 +337,12 @@ export default function Home() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.background },
+  manageAppsRow: {
+    flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 16,
+    paddingVertical: 13, backgroundColor: Colors.surface, borderRadius: 14,
+    borderWidth: 1, borderColor: Colors.border,
+  },
+  manageAppsText: { flex: 1, color: Colors.primaryCyan, fontFamily: Fonts.semiBold, fontSize: 13 },
   scroll: { paddingHorizontal: 24, paddingTop: 16, paddingBottom: 40, gap: 28 },
   headerRow: {
     flexDirection: "row",

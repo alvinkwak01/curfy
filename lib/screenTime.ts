@@ -142,6 +142,7 @@ function restoreSelection(id: string, previous: string | undefined): void {
 const BEDTIME_ACTIVITY_NAME = "curfy-bedtime";
 const SCHEDULED_SELECTION_ID_KEY = "curfy-scheduled-selection-id";
 const SETTINGS_COMMIT_KEY = "curfy-settings-commit-id";
+const DEFERRED_APP_SELECTION_KEY = "curfy-deferred-selection-v1";
 const BEDTIME_CLOCK_KEY = "curfy-bedtime-clock-window";
 
 type BedtimeClockWindow = { startMinute: number; endMinute: number };
@@ -284,6 +285,11 @@ export async function configureBedtimeBlocking(input: {
     if (input.settingsTransactionId && receipt === `aborted:${input.settingsTransactionId}`) {
       knownAborted = true;
       throw new Error("The previous Settings save was rolled back. Your previous settings were kept.");
+    }
+    // Do not let a queued next-window app choice override a newly committed
+    // immediate protection schedule. The owner must cancel the queue first.
+    if (DeviceActivity.userDefaultsGet<unknown>(DEFERRED_APP_SELECTION_KEY) != null) {
+      throw new Error("Cancel your queued protected-app change before replacing the protection schedule.");
     }
     const pendingId = input.draftSelectionId ?? selectionIdForMode(input.mode);
     const metadata = DeviceActivity.activitySelectionMetadata({ activitySelectionId: pendingId });
@@ -500,16 +506,19 @@ export function refreshBedtimeShieldAppearance(): void {
   // different scheme and visibly just closes the blocked app. Never promise
   // a handoff that Apple's supported iOS 18 shield API cannot provide.
   // The full 120-second ring is available inside Curfy via Home → Escape.
+  // This is a safe fallback even if an older native shield extension is
+  // retained after installation. Updated native extensions override the
+  // appearance to show the real Open Curfy action on iOS 26.5+.
   DeviceActivity.updateShield(
     {
       title: "Blocked by Curfy",
-      subtitle: "For a 2-minute hold to unlock, open Curfy from your Home Screen.",
+      subtitle: "To unlock: go Home, open Curfy, choose your app, and hold for 120 seconds.",
       iconSystemName: "moon.stars.fill",
       backgroundColor: { red: 8, green: 8, blue: 16, alpha: 1 },
       titleColor: { red: 239, green: 239, blue: 255, alpha: 1 },
       subtitleColor: { red: 183, green: 186, blue: 219, alpha: 1 },
       iconTint: { red: 0, green: 215, blue: 241, alpha: 1 },
-      primaryButtonLabel: "Not now",
+      primaryButtonLabel: "Go to Home Screen",
       primaryButtonBackgroundColor: { red: 24, green: 27, blue: 49, alpha: 1 },
       primaryButtonLabelColor: { red: 239, green: 239, blue: 255, alpha: 1 },
     },
@@ -618,6 +627,26 @@ function stopVerifiedBedtimeBlocking(now: Date): void {
       throw new Error("Curfy couldn't stop protection or confirm the original native callbacks were restored. Open Curfy Settings and retry.");
     }
     throw error;
+  }
+  // No future monitor may apply a stale queued selection after a deliberate
+  // Stop Protection / Restart Setup. Clear this ONLY after native stop succeeded.
+  // Read/remove directly here so this core native wrapper does not import
+  // the separate Settings/StoreKit queue module during native recovery.
+  const deferred = DeviceActivity.userDefaultsGet<{ pendingSelectionId?: string }>(DEFERRED_APP_SELECTION_KEY);
+  if (deferred != null) {
+    DeviceActivity.userDefaultsRemove(DEFERRED_APP_SELECTION_KEY);
+    if (DeviceActivity.userDefaultsGet(DEFERRED_APP_SELECTION_KEY) != null) {
+      throw new Error("Protection stopped, but iOS couldn't clear a queued app change. Open Settings and retry.");
+    }
+    const id = deferred.pendingSelectionId;
+    if (typeof id === "string" && /^curfy-next-apps-[a-z0-9-]{8,70}$/.test(id)) {
+      const all = DeviceActivity.userDefaultsGet<Record<string, string>>("familyActivitySelectionIds");
+      if (all && typeof all === "object" && !Array.isArray(all)) {
+        const remaining = { ...all };
+        delete remaining[id];
+        DeviceActivity.userDefaultsSet("familyActivitySelectionIds", remaining);
+      }
+    }
   }
   DeviceActivity.userDefaultsRemove(SCHEDULED_SELECTION_ID_KEY);
   DeviceActivity.userDefaultsRemove(BEDTIME_CLOCK_KEY);
