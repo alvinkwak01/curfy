@@ -56,6 +56,7 @@ class DeviceActivityMonitorExtension: DeviceActivityMonitor {
       Date().timeIntervalSince1970 * 1000 >= effectiveAtMs,
       userDefaults?.string(forKey: "curfy-scheduled-selection-id") == committedId,
       DeviceActivityCenter().activities.contains(DeviceActivityName("curfy-bedtime")),
+      isWithinConfiguredCurfyWindow() != nil,
       let pending = getFamilyActivitySelectionById(id: pendingId),
       !pending.applicationTokens.isEmpty,
       pending.categoryTokens.isEmpty, pending.webDomainTokens.isEmpty,
