@@ -134,7 +134,7 @@ test("Settings only reschedules native protection when its protected fields chan
 });
 test("The Apple shield never promises an unsupported automatic Curfy launch", () => {
   const screenTime = source("lib/screenTime.ts");
-  assert.match(screenTime, /primaryButtonLabel:\s*"Not now"/);
+  assert.match(screenTime, /primaryButtonLabel:\s*"Go to Home Screen"/);
   assert.match(screenTime, /behavior:\s*"close"/);
   assert.doesNotMatch(screenTime, /behavior:\s*"openApp"/);
 });
@@ -434,11 +434,17 @@ test("shield offers native controlling-app handoff only on supported iOS without
   const fs = require("node:fs"), path = require("node:path");
   const action = fs.readFileSync(path.join(__dirname,"../targets/ShieldAction/ShieldActionExtension.swift"),"utf8");
   const config = fs.readFileSync(path.join(__dirname,"../targets/ShieldConfiguration/ShieldConfigurationExtension.swift"),"utf8");
-  assert.match(config, /if #available\(iOS 26\.5, \*\), title == "Blocked by Curfy"/);
+  assert.match(config, /if #available\(iOS 26\.5, \*\)/);
+  assert.doesNotMatch(config, /title == "Blocked by Curfy"/, "A stale title must not hide supported Open Curfy");
   assert.match(config, /secondaryButtonLabel = "Open Curfy"/);
-  assert.match(config, /subtitle = "Tap Open Curfy, tap Unlock, then hold for 120 seconds\."/);
+  assert.match(config, /subtitle = "Tap Open Curfy, choose your app, then hold for 120 seconds\."/);
+  assert.match(config, /primaryButtonLabel = "Not now"/);
+  assert.match(config, /primaryButtonLabel = "Go to Home Screen"/);
+  assert.match(config, /subtitle = "To unlock: go Home, open Curfy, choose your app, and hold for 120 seconds\."/);
+  assert.match(config, /let config = config \?\? \[:\]/, "Missing saved shield UI must still display Curfy instructions");
+  assert.match(config, /var secondaryButtonLabel: String\? = nil/, "No nonfunctional second button on unsupported iOS");
   const screenTime = fs.readFileSync(path.join(__dirname,"../lib/screenTime.ts"),"utf8");
-  assert.match(screenTime, /For a 2-minute hold to unlock, open Curfy from your Home Screen\./);
+  assert.match(screenTime, /To unlock: go Home, open Curfy, choose your app, and hold for 120 seconds\./);
   assert.match(config, /secondaryButtonLabelColor = getColor\(color: config\["iconTint"\]/);
   const handoff = action.slice(action.indexOf("if action == .secondaryButtonPressed"), action.indexOf("if let shieldActionConfig"));
   assert.match(handoff, /if #available\(iOS 26\.5, \*\)/);
