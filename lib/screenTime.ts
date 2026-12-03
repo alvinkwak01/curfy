@@ -10,6 +10,7 @@
 // the JS side, but nothing here functions in Expo Go or the iOS Simulator
 // (Apple's Screen Time frameworks don't run in Simulator at all).
 import { beginProtectionOperation, protectionOperationPending } from "@/lib/protectionOperation";
+import { cancelDeferredAppSelection, readDeferredAppSelection } from "@/lib/deferredAppSelection";
 import { refreshPremiumEntitlement } from "@/lib/premiumStore";
 import { readPremiumLedger, stopPremiumExceptionsBeforeDaily, cancelPremiumExceptionsAfterScheduleChange,
   restorePremiumExceptions, reconcilePremiumProtectedSelection } from "@/lib/premiumProtection";
@@ -284,6 +285,11 @@ export async function configureBedtimeBlocking(input: {
     if (input.settingsTransactionId && receipt === `aborted:${input.settingsTransactionId}`) {
       knownAborted = true;
       throw new Error("The previous Settings save was rolled back. Your previous settings were kept.");
+    }
+    // Do not let a queued next-window app choice override a newly committed
+    // immediate protection schedule. The owner must cancel the queue first.
+    if (readDeferredAppSelection()) {
+      throw new Error("Cancel your queued protected-app change before replacing the protection schedule.");
     }
     const pendingId = input.draftSelectionId ?? selectionIdForMode(input.mode);
     const metadata = DeviceActivity.activitySelectionMetadata({ activitySelectionId: pendingId });
@@ -622,6 +628,9 @@ function stopVerifiedBedtimeBlocking(now: Date): void {
     }
     throw error;
   }
+  // No future monitor may apply a stale queued selection after a deliberate
+  // Stop Protection / Restart Setup. Clear this ONLY after native stop succeeded.
+  cancelDeferredAppSelection();
   DeviceActivity.userDefaultsRemove(SCHEDULED_SELECTION_ID_KEY);
   DeviceActivity.userDefaultsRemove(BEDTIME_CLOCK_KEY);
 }
