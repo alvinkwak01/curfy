@@ -5,6 +5,7 @@ import { PremiumSettings } from "@/components/PremiumSettings";
 import { usePremium } from "@/context/PremiumContext";
 import { CurfyAppLabel, readProtectedAppChoices, type CurfyProtectedAppsSnapshot } from "@/modules/curfy-protected-apps";
 import { allPremiumAppsHaveActiveExceptions } from "@/lib/premiumProtection";
+import { queueDeferredAppSelection, readDeferredAppSelection, cancelDeferredAppSelection, reconcileDeferredAppSelection, type DeferredAppSelection } from "@/lib/deferredAppSelection";
 import { StarBackground } from "@/components/StarBackground";
 import { TimePicker } from "@/components/TimePicker";
 import { ProtectionRoutine, cutoffDayLabel, clockLabel, inferRoutineFromStart } from "@/lib/protectionRoutine";
@@ -24,15 +25,17 @@ import {
 import { isBedtimeWindowActive } from "@/lib/bedtimeWindow";
 import { normalizeActivitySelectionMetadata, selectionIssueForEntitlement, type SelectionPolicyIssue } from "@/lib/premiumPolicy";
 import { waitForPersistedPickerCommit } from "@/lib/pickerSettlement";
-import { allowProtectionReconfiguration, protectionSettingsChanged } from "@/lib/protectionSettingsPolicy";
+import { allowProtectionReconfiguration, protectionSettingsChanged, shouldQueueProtectedAppChange } from "@/lib/protectionSettingsPolicy";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   ActivitySelectionMetadata,
   DeviceActivitySelectionSheetViewPersisted,
   activitySelectionMetadata,
+  getFamilyActivitySelectionId,
+  setFamilyActivitySelectionId,
 } from "react-native-device-activity";
 import {
   Alert,
@@ -95,6 +98,8 @@ export default function Settings() {
   const [pickerIssue, setPickerIssue] = useState<SelectionPolicyIssue | null>(null);
   const [draftAppCount, setDraftAppCount] = useState<number | null>(null);
   const [hasPendingAppChanges, setHasPendingAppChanges] = useState(false);
+  const [deferredSelection, setDeferredSelection] = useState<DeferredAppSelection | null>(null);
+  const [deferredError, setDeferredError] = useState(false);
   const pickerVerificationFailed = useRef(false);
   // These counts describe the COMMITTED selection, not a draft in Apple's
   // picker. Never label an uncommitted app as protected.
@@ -115,6 +120,28 @@ export default function Settings() {
     }
     return counts;
   });
+
+  useEffect(() => {
+    try {
+      // If the iOS end callback was delayed, finish a due selection safely
+      // while outside the protected window. The native monitor handles this
+      // while Curfy is closed, including before the next start callback.
+      const applied = reconcileDeferredAppSelection(bedtime, wakeTime);
+      setDeferredSelection(readDeferredAppSelection());
+      setDeferredError(false);
+      if (applied && blockMode && (blockMode === "custom" || blockMode === "social" || blockMode === "most")) {
+        try {
+          setAppCounts(old => ({ ...old, [blockMode]: getSelectionCount(blockMode) ?? old[blockMode] }));
+          setSavedAppSnapshot(readProtectedAppChoices(selectionIdForMode(blockMode)));
+        } catch (error) {
+          console.warn("[Curfy] Couldn't reload activated native selection", error);
+        }
+      }
+    } catch (error) {
+      setDeferredError(true);
+      console.warn("[Curfy] Could not reconcile queued app selection", error);
+    }
+  }, [bedtime, wakeTime, blockMode]);
 
   const performSave = async () => {
     if (!localBlockMode) {
@@ -166,21 +193,61 @@ export default function Settings() {
       { bedtime: localBedtime, wakeTime: localWakeTime, blockMode: localBlockMode, routine: localRoutine },
       pickerEdited
     );
-    if (!allowProtectionReconfiguration({
-      changingProtection: protectionChanged,
-      insideCurrentBedtime: isBedtimeWindowActive(new Date(), bedtime, wakeTime),
-      authorized: getScreenTimeAccessStatus() === "authorized",
-      hasConfiguredApp: blockMode === "custom" || blockMode === "social" || blockMode === "most",
+    const scheduled = { bedtime, wakeTime, blockMode, routine: protectionRoutine };
+    const proposed = { bedtime: localBedtime, wakeTime: localWakeTime, blockMode: localBlockMode, routine: localRoutine };
+    const protectionActive = isBedtimeWindowActive(new Date(), bedtime, wakeTime);
+    const authorized = getScreenTimeAccessStatus() === "authorized";
+    const hasConfiguredApp = blockMode === "custom" || blockMode === "social" || blockMode === "most";
+    const queueAppOnly = shouldQueueProtectedAppChange({
+      saved: scheduled, draft: proposed, pickerEdited,
+      insideCurrentBedtime: protectionActive, authorized, hasConfiguredApp,
+    });
+    if (deferredError && protectionChanged) {
+      Alert.alert("Queued app change needs recovery",
+        "Curfy could not verify a previous queued change. Your current protection was not changed. Reopen Settings or contact support before editing protection again.");
+      return;
+    }
+    if (!queueAppOnly && !allowProtectionReconfiguration({
+      changingProtection: protectionChanged, insideCurrentBedtime: protectionActive,
+      authorized, hasConfiguredApp,
       activeException: activeExceptionExpiresAt() !== null ||
         (!!blockMode && allPremiumAppsHaveActiveExceptions(selectionIdForMode(blockMode as BlockModeId))),
     })) {
-      Alert.alert(
-        "Your bedtime boundary is active",
-        "To change protected apps or your protection hours, complete the 120-second hold for each protected app from Curfy Home first, or wait until this window ends. Name and motivation remain editable."
-      );
+      Alert.alert("Your bedtime boundary is active",
+        "Protected app choices can be scheduled without a hold. For changes to protection hours, finish the current hold or wait until this window ends. Your current apps remain shielded.");
       return;
     }
     try {
+      if (protectionChanged && !queueAppOnly && readDeferredAppSelection()) {
+        Alert.alert("A change is already queued",
+          "Cancel the scheduled app choice before replacing the protection schedule. The current shield is unchanged.");
+        return;
+      }
+      if (queueAppOnly) {
+        if (!blockMode) throw new Error("The existing protected app is unavailable.");
+        // Profile fields are independent of protected-app choices. Commit
+        // those without native rescheduling before writing the queued choice.
+        if (localName.trim() !== userName || localMotivation.trim() !== motivation) {
+          await saveSettings({
+            bedtime, wakeTime, blockMode, routine: protectionRoutine,
+            userName: localName.trim(), motivation: localMotivation.trim(),
+          }, false);
+        }
+        const record = await queueDeferredAppSelection({
+          committedSelectionId: selectionIdForMode(blockMode),
+          draftSelectionId: draftSelectionIdForMode(localBlockMode),
+          bedtime, wakeTime,
+        });
+        setDeferredSelection(record);
+        setDeferredError(false);
+        setHasPendingAppChanges(false);
+        setSaved(true);
+        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        Alert.alert("App changes scheduled",
+          "Your current apps stay protected for the rest of this window. Your new selection will be used at the next bedtime. You do not need to hold to schedule the change.",
+          [{ text: "Done", onPress: () => router.back() }]);
+        return;
+      }
       await saveSettings({
         bedtime: localBedtime, wakeTime: localWakeTime, blockMode: localBlockMode,
         routine: localRoutine, userName: localName.trim(), motivation: localMotivation.trim(),
@@ -227,7 +294,14 @@ export default function Settings() {
       // The picker edits a distinct opaque selection. Leaving Settings
       // without Save cannot change tokens used by the active iOS monitor.
       if (stagedMode !== mode) {
-        prepareSelectionDraft(mode);
+        const queued = readDeferredAppSelection();
+        if (queued && queued.committedSelectionId === selectionIdForMode(mode)) {
+          const queuedTokens = getFamilyActivitySelectionId(queued.pendingSelectionId);
+          if (!queuedTokens) throw new Error("iOS cannot read your pending app choices. Cancel the queued selection and try again.");
+          setFamilyActivitySelectionId({ id: draftSelectionIdForMode(mode), familyActivitySelection: queuedTokens });
+        } else {
+          prepareSelectionDraft(mode);
+        }
         setHasPendingAppChanges(false);
       }
       pendingPickerCommit.current = null;
@@ -355,8 +429,35 @@ export default function Settings() {
             To change your selection: tap Change protected apps, make your choices in Apple's picker, tap Done, then Save changes below. Changes do not take effect until Save succeeds.
           </Text>
           <Text style={[styles.hint, { marginTop: 5 }]}>
-            During active protection hours, you must complete the 120-second hold for each protected app before saving a different selection, or wait until your protection window ends.
+            During bedtime, you can schedule a different app selection without holding. Current apps stay protected until the window ends; new choices take effect at the next bedtime. To use a blocked app now, its own 120-second hold is still required.
           </Text>
+          {deferredError && (
+            <Text style={styles.hint}>A queued change could not be verified. Current protection remains in place. Reopen Settings or contact support before changing apps.</Text>
+          )}
+          {deferredSelection && !deferredError && (
+            <View style={styles.draftNotice}>
+              <Text style={styles.draftTitle}>SCHEDULED FOR NEXT BEDTIME</Text>
+              <Text style={styles.hint}>
+                Your current selection remains protected through {clockLabel(wakeTime)}. The queued selection activates after this window ends, even with Curfy closed.
+              </Text>
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel="Cancel scheduled app change"
+                onPress={() => {
+                  try {
+                    cancelDeferredAppSelection();
+                    setDeferredSelection(null);
+                    Alert.alert("Scheduled change cancelled", "Your current protected apps are unchanged.");
+                  } catch (error) {
+                    Alert.alert("Couldn't cancel the scheduled change",
+                      error instanceof Error ? error.message : "Please retry.");
+                  }
+                }}
+              >
+                <Text style={styles.savedSelection}>Cancel scheduled change</Text>
+              </TouchableOpacity>
+            </View>
+          )}
           <View style={{ gap: 8, marginTop: 12 }}>
             {BLOCK_MODE_PRESETS.filter((preset) => preset.id === "custom").map((preset) => {
               const isSelected = localBlockMode === preset.id;
