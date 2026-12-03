@@ -322,36 +322,6 @@ export default function Settings() {
         </TouchableOpacity>
         <Text style={styles.title}>Settings</Text>
         <PremiumSettings />
-        <LeaderboardSettings />
-
-        <View style={styles.section}>
-          <Text style={styles.label}>YOUR NAME</Text>
-          <Text style={styles.hint}>Optional display name for your Curfy activity log</Text>
-          <TextInput
-            style={styles.input}
-            value={localName}
-            onChangeText={setLocalName}
-            placeholder="Your name"
-            placeholderTextColor={Colors.textGhost}
-          />
-        </View>
-
-        <View style={styles.section}>
-          <Text style={styles.label}>PROTECTION START</Text>
-          <Text style={styles.hint}>Curfy starts shielding your selected app at this time every day.</Text>
-          <View style={{ marginTop: 12 }}>
-            <TimePicker value={localBedtime} onChange={value => { setLocalBedtime(value); setLocalRoutine(inferRoutineFromStart(value)); }} digitSize={48} />
-          </View>
-        </View>
-
-        <View style={styles.section}>
-          <Text style={styles.label}>APPS AVAILABLE AGAIN</Text>
-          <Text style={styles.hint}>Your app becomes available again at {clockLabel(localWakeTime)} ({cutoffDayLabel(localBedtime, localWakeTime)}).</Text>
-          <View style={{ marginTop: 12 }}>
-            <TimePicker value={localWakeTime} onChange={setLocalWakeTime} digitSize={48} />
-          </View>
-        </View>
-
         <View style={styles.section}>
           <Text style={styles.label}>PROTECTED APPS</Text>
           <Text style={styles.tierStatus}>
@@ -488,6 +458,36 @@ export default function Settings() {
               }}
             />
           )}
+        </View>
+
+        <LeaderboardSettings />
+
+        <View style={styles.section}>
+          <Text style={styles.label}>YOUR NAME</Text>
+          <Text style={styles.hint}>Optional display name for your Curfy activity log</Text>
+          <TextInput
+            style={styles.input}
+            value={localName}
+            onChangeText={setLocalName}
+            placeholder="Your name"
+            placeholderTextColor={Colors.textGhost}
+          />
+        </View>
+
+        <View style={styles.section}>
+          <Text style={styles.label}>PROTECTION START</Text>
+          <Text style={styles.hint}>Curfy starts shielding your selected app at this time every day.</Text>
+          <View style={{ marginTop: 12 }}>
+            <TimePicker value={localBedtime} onChange={value => { setLocalBedtime(value); setLocalRoutine(inferRoutineFromStart(value)); }} digitSize={48} />
+          </View>
+        </View>
+
+        <View style={styles.section}>
+          <Text style={styles.label}>APPS AVAILABLE AGAIN</Text>
+          <Text style={styles.hint}>Your app becomes available again at {clockLabel(localWakeTime)} ({cutoffDayLabel(localBedtime, localWakeTime)}).</Text>
+          <View style={{ marginTop: 12 }}>
+            <TimePicker value={localWakeTime} onChange={setLocalWakeTime} digitSize={48} />
+          </View>
         </View>
 
         <View style={styles.section}>
