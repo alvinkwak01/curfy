@@ -162,6 +162,22 @@ test("corrupt queue is not silently applied, cleared or reported as valid", asyn
   assert.equal(f.committed(), "app-A");
 });
 
+test("corrupt queue can be explicitly cleared without changing current selection", () => {
+  const f = fixture();
+  f.disk.set(f.api.DEFERRED_SELECTION_KEY, { version: 1, pendingSelectionId: "garbled", effectiveAtMs: 0 });
+  f.api.discardInvalidDeferredAppSelection();
+  assert.equal(f.api.readDeferredAppSelection(), null);
+  assert.equal(f.committed(), "app-A");
+});
+
+test("a valid scheduled choice cannot be accidentally erased by corrupt-data recovery", async () => {
+  const f = fixture();
+  const pending = await queue(f);
+  assert.throws(() => f.api.discardInvalidDeferredAppSelection(), /Use Cancel scheduled change/);
+  assert.equal(f.api.readDeferredAppSelection().pendingSelectionId, pending.pendingSelectionId);
+  assert.equal(f.committed(), "app-A");
+});
+
 test("readback failure cannot confirm that a new selection was safely queued", async () => {
   const f = fixture();
   const originalGet = f.native.userDefaultsGet;
