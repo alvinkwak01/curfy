@@ -1,4 +1,9 @@
 # Curfy — one consolidated signed-device acceptance
+
+## 2026-12-03 — Shield handoff is a hard blocker
+
+A tester reported an installed shield with **only “Not now”** and no obvious way into Curfy. This does NOT pass. Record iPhone iOS version and TestFlight build number before attributing it to OS availability. In the next signed build containing the revised ShieldConfiguration extension: on **iOS 26.5+**, verify the shield shows “Open Curfy” as the secondary button (regardless of its previously persisted title), that the button launches Curfy from terminated/background states, and that it never unshields the protected app by itself. On **older iOS**, verify a clear “Go to Home Screen” action plus manual Curfy instructions; do not promise direct launch. On both, complete original 120s hold and independent re-shield and verify the correct selected app, including Curfy terminated. Screenshot both actions and record exact observed behavior. No unsigned compiler/test assertion closes this gate.
+
 Updated 2026-11-24. ALL rows below are NOT TESTED on the new code. Source mocks and unsigned simulator compilation do not pass these gates.
 
 ## Before authorizing a signed build
