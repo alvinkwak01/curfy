@@ -9,7 +9,7 @@ global.IS_REACT_ACT_ENVIRONMENT = true;
 
 // A screen-level simulation: Apple's picker edits a DRAFT. The native
 // committed selection must stay visible until Curfy's save operation succeeds.
-async function fixture({ entitlement = "free" } = {}) {
+async function fixture({ entitlement = "free", failSave = false } = {}) {
   let committedCount = 1;
   let draftCount = 1;
   let saveCalls = 0;
@@ -49,7 +49,7 @@ async function fixture({ entitlement = "free" } = {}) {
     },
     "@/context/PremiumContext": { usePremium: () => ({ entitlement }) },
     "@/context/SleepContext": { useSleep: () => ({
-      saveSettings: async () => { saveCalls++; committedCount = draftCount; },
+      saveSettings: async () => { saveCalls++; if (failSave) throw Error("iOS rejected protection update"); committedCount = draftCount; },
       bedtime: "23:00", wakeTime: "06:00", protectionRoutine: "evening",
       blockMode: "custom", userName: "", motivation: "",
       signOut: async () => {}, deleteAccount: async () => {},
@@ -211,5 +211,21 @@ test("unverified Premium never reduces existing saved apps or accepts multiple-a
   await f.save();
   assert.equal(f.saveCalls, 0, "Unverified ownership cannot commit a multi-app change");
   assert.equal(f.committedCount, 1, "Previous native selection remains intact");
+  await f.close();
+});
+
+
+test("failed native protection save leaves the saved app unchanged and preserves draft", async () => {
+  const f = await fixture({ entitlement: "owned", failSave: true });
+  await f.openPicker();
+  await f.changeSelection(3);
+  assert.match(f.text(), /Draft: 3 apps/);
+  await f.save();
+  assert.equal(f.saveCalls, 1);
+  assert.equal(f.committedCount, 1, "Native save failure must not count as an applied selection");
+  assert.equal(f.savedAppLabels(), 1, "Show the previously committed protected app");
+  assert.match(f.text(), /NOT SAVED YET/, "Let user correct and retry pending choice");
+  assert.ok(f.calls.some(x => x.title === "Settings couldn't be fully saved"));
+  assert.equal(f.calls.some(x => x.title === "Protection updated"), false);
   await f.close();
 });
