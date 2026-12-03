@@ -9,7 +9,7 @@ global.IS_REACT_ACT_ENVIRONMENT = true;
 
 // A screen-level simulation: Apple's picker edits a DRAFT. The native
 // committed selection must stay visible until Curfy's save operation succeeds.
-async function fixture({ entitlement = "free", failSave = false } = {}) {
+async function fixture({ entitlement = "free", failSave = false, unavailableNative = false } = {}) {
   let committedCount = 1;
   let draftCount = 1;
   let saveCalls = 0;
@@ -45,7 +45,7 @@ async function fixture({ entitlement = "free", failSave = false } = {}) {
     "@/components/LeaderboardConsent": { LeaderboardSettings: () => null },
     "@/modules/curfy-protected-apps": {
       CurfyAppLabel: "NativeAppLabel",
-      readProtectedAppChoices: () => ({ count: committedCount, revision: "a".repeat(64) }),
+      readProtectedAppChoices: () => { if (unavailableNative) throw Error("Native selection unavailable"); return { count: committedCount, revision: "a".repeat(64) }; },
     },
     "@/context/PremiumContext": { usePremium: () => ({ entitlement }) },
     "@/context/SleepContext": { useSleep: () => ({
@@ -66,7 +66,7 @@ async function fixture({ entitlement = "free", failSave = false } = {}) {
     },
     "@/lib/screenTime": {
       BLOCK_MODE_PRESETS: [{ id: "custom", icon: "shield-outline", title: "Chosen apps" }],
-      getSelectionCount: () => committedCount,
+      getSelectionCount: () => { if (unavailableNative) throw Error("Native selection unavailable"); return committedCount; },
       draftSelectionIdForMode: () => "curfy-draft",
       prepareSelectionDraft: () => { draftCount = committedCount; },
       selectionDraftChanged: () => draftCount !== committedCount,
@@ -227,5 +227,14 @@ test("failed native protection save leaves the saved app unchanged and preserves
   assert.match(f.text(), /NOT SAVED YET/, "Let user correct and retry pending choice");
   assert.ok(f.calls.some(x => x.title === "Settings couldn't be fully saved"));
   assert.equal(f.calls.some(x => x.title === "Protection updated"), false);
+  await f.close();
+});
+
+
+test("Settings remains accessible when native app metadata cannot be read", async () => {
+  const f = await fixture({ unavailableNative: true });
+  assert.match(f.text(), /FREE · ONE APP/, "The account tier remains visible");
+  assert.match(f.text(), /Saved app count unavailable/, "Never invent a saved app count");
+  assert.ok(f.button("Change protected apps"), "Keep the recovery path accessible");
   await f.close();
 });
