@@ -104,8 +104,14 @@ export default function Settings() {
   const [appCounts, setAppCounts] = useState<Partial<Record<BlockModeId, number>>>(() => {
     const counts: Partial<Record<BlockModeId, number>> = {};
     for (const preset of BLOCK_MODE_PRESETS) {
-      const count = getSelectionCount(preset.id);
-      if (count !== null) counts[preset.id] = count;
+      try {
+        const count = getSelectionCount(preset.id);
+        if (count !== null) counts[preset.id] = count;
+      } catch (error) {
+        // Permission revocation or an unavailable native bridge must not crash
+        // Settings or prevent users from restoring their Screen Time setup.
+        console.warn("[Curfy] Could not read protected app count", error);
+      }
     }
     return counts;
   });
