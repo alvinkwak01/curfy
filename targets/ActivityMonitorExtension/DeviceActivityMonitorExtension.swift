@@ -35,6 +35,50 @@ class DeviceActivityMonitorExtension: DeviceActivityMonitor {
     return current >= start || current < end
   }
 
+  // Next-window selection updates are queued by the app under immutable,
+  // opaque FamilyActivitySelection identifiers. Neither the picker nor a
+  // queued change can alter the currently protected apps during bedtime.
+  // This runs inside the OS monitor extension, even if Curfy is terminated.
+  private let deferredSelectionKey = "curfy-deferred-selection-v1"
+  private func applyDeferredSelectionIfDue() {
+    CFPreferencesAppSynchronize(kCFPreferencesCurrentApplication)
+    guard let record = userDefaults?.dictionary(forKey: deferredSelectionKey),
+      let version = (record["version"] as? NSNumber)?.intValue, version == 1,
+      let committedId = record["committedSelectionId"] as? String,
+      let pendingId = record["pendingSelectionId"] as? String,
+      ["curfy-block-custom", "curfy-block-social", "curfy-block-most"].contains(committedId),
+      pendingId.range(of: "^curfy-next-apps-[a-z0-9-]{8,70}$",
+        options: .regularExpression) != nil,
+      let effectiveAtMs = (record["effectiveAtMs"] as? NSNumber)?.doubleValue,
+      let requestedAtMs = (record["requestedAtMs"] as? NSNumber)?.doubleValue,
+      effectiveAtMs > requestedAtMs,
+      effectiveAtMs - requestedAtMs <= 86_400_000,
+      Date().timeIntervalSince1970 * 1000 >= effectiveAtMs,
+      userDefaults?.string(forKey: "curfy-scheduled-selection-id") == committedId,
+      DeviceActivityCenter().activities.contains(DeviceActivityName("curfy-bedtime")),
+      let pending = getFamilyActivitySelectionById(id: pendingId),
+      !pending.applicationTokens.isEmpty,
+      pending.categoryTokens.isEmpty, pending.webDomainTokens.isEmpty,
+      !curfyIncludesEntireCategory(pending),
+      getFamilyActivitySelectionById(id: committedId) != nil
+    else { return }
+
+    // Commit after the current window's old tokens were unshielded, or
+    // before the NEXT window's start action. Keep the record on failure so
+    // a later OS callback / foreground reconciliation can retry safely.
+    setFamilyActivitySelectionById(id: committedId, activitySelection: pending)
+    guard let saved = getFamilyActivitySelectionById(id: committedId),
+      saved.applicationTokens == pending.applicationTokens,
+      saved.categoryTokens.isEmpty, saved.webDomainTokens.isEmpty,
+      !curfyIncludesEntireCategory(saved)
+    else {
+      logger.error("Could not confirm deferred Curfy selection commit")
+      return
+    }
+    userDefaults?.removeObject(forKey: deferredSelectionKey)
+    logger.log("Applied deferred Curfy app selection at a native window boundary")
+  }
+
   // Future Premium exceptions use an independent shared dictionary keyed by
   // native DeviceActivity name. The existing Free single-exception key stays
   // untouched. Each entry must point to one app still in its committed set.
@@ -126,6 +170,11 @@ class DeviceActivityMonitorExtension: DeviceActivityMonitor {
     // daily bedtime monitor's delayed start callback. The separate one-shot
     // exception monitor remains responsible for restoring the shield.
     let nowMs = Date().timeIntervalSince1970 * 1000
+    if activity.rawValue == "curfy-bedtime" {
+      // If intervalDidEnd was delayed, apply the queued tokens BEFORE the
+      // new day's blockSelection callback reads the committed selection.
+      applyDeferredSelectionIfDue()
+    }
     let exception = userDefaults?.dictionary(forKey: "curfy-active-exception")
     let exceptionExpiry = (exception?["expiresAt"] as? NSNumber)?.doubleValue ?? 0
     let bedtimeEnd = (exception?["bedtimeEndAt"] as? NSNumber)?.doubleValue ?? 0
@@ -208,6 +257,11 @@ class DeviceActivityMonitorExtension: DeviceActivityMonitor {
       callbackName: "intervalDidEnd",
       eventName: nil
     )
+    if activity.rawValue == "curfy-bedtime" {
+      // The OLD apps are unshielded; only now may next night's saved
+      // selection change, without making the current bedtime bypassable.
+      applyDeferredSelectionIfDue()
+    }
 
     persistToUserDefaults(
       activityName: activity.rawValue,
