@@ -1,5 +1,11 @@
 # Curfy — App Store submission preparation
-Updated 2026-11-24. Draft package, NOT approved/submitted/published.
+U## 2026-12-03 — Owner's definitive Premium-at-launch decision
+
+The owner **reaffirmed the approved first-release model**: Free shields one chosen individual app; $5.99 non-consumable Curfy Premium shields multiple chosen individual apps, each with its own 120-second hold. **Do not implement the previously proposed free-only launch fallback.** The draft free-only alternative elsewhere in this file is historical, unapproved and superseded. Continue to verify App Review eligibility (including Guideline 4.10), purchase configuration, signed sandbox transaction/restore/refund, territory details, and truthful product claims without assuming either approval or rejection. Do not change the first-release commercial scope without a new owner decision.
+
+[Draft PR #7](https://github.com/alvinkwak01/curfy/pull/7) improves clear tier limits, Apple app-selection workflow, saved vs unsaved choices, and native-save confirmation. All material changes require TestFlight acceptance before screenshots and public submission. Nothing has been sent to App Review from this work.
+
+pdated 2026-11-24. Draft package, NOT approved/submitted/published.
 
 ## Confirmed inputs
 - Name/brand: Curfy; “Bedtime. For real.”; iPhone first.
