@@ -1,5 +1,10 @@
 # Curfy — current release gates
 
+## 2026-12-03 — Shield-to-Curfy still FAILED on installed device
+
+**Physical report:** the protected-app shield offers only “Not now”; no direct Curfy action. Exact iOS version / TestFlight build number are currently unverified. This remains an OPEN/BLOCKING acceptance row even though prior unsigned Swift compilation passed. Earlier shield configuration showed the supported secondary “Open Curfy” only when iOS >=26.5 **and** persisted title matched exactly; the title check has now been removed. Native shield now always exposes the supported action on iOS >=26.5, and provides truthful “Go to Home Screen” and manual steps on older iOS. See [draft PR #7](https://github.com/alvinkwak01/curfy/pull/7); the fix has not reached a signed build. iOS 26.5+ button visibility and handoff must be demonstrated with screen recording. All commercial decisions (Free 1 app, Premium $5.99 once for multiple apps, 120s hold/15m exception) unchanged.
+
+
 ## 2026-12-03 — Premium-first owner decision and app-selection UX
 
 **Premium is confirmed in the first release.** Owner explicitly declined the free-only recommendation. Keep the existing $5.99 one-time purchase and multi-app tier, Free one app. The Apple Guideline 4.10 interpretation is an App Review risk requiring review, not permission to silently remove Premium. Signed StoreKit purchase/restore/refund and per-app native hold/reblock still need physical proof.
