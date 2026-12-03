@@ -14,7 +14,6 @@ import { refreshPremiumEntitlement } from "./premiumStore";
 
 export const DEFERRED_SELECTION_KEY = "curfy-deferred-selection-v1";
 const PENDING_SELECTION_PREFIX = "curfy-next-apps-";
-const CURRENT_SELECTION_PREFIX = "curfy-block-";
 const SCHEDULED_SELECTION_ID_KEY = "curfy-scheduled-selection-id";
 const BEDTIME_MONITOR = "curfy-bedtime";
 
