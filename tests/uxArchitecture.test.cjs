@@ -446,3 +446,27 @@ test("shield offers native controlling-app handoff only on supported iOS without
   assert.match(handoff, /completionHandler\(\.none\)/);
   assert.doesNotMatch(handoff, /unblock|Whitelist|resetBlocks|openUrl/);
 });
+
+
+test("app selection management stays visible and distinguishes Free from Premium", () => {
+  const home = source("app/(tabs)/index.tsx");
+  const settings = source("app/settings.tsx");
+  const premium = source("components/PremiumSettings.tsx");
+
+  assert.match(home, /accessibilityLabel="Manage protected apps"/);
+  assert.match(home, /entitlement === "owned"/);
+  assert.match(settings, /PREMIUM ACTIVE · MULTIPLE APPS/);
+  assert.match(settings, /FREE · ONE APP/);
+  assert.match(settings, /Saved selection: /);
+  assert.match(settings, /NOT SAVED YET/);
+  assert.match(settings, /Change protected apps/);
+  assert.match(settings, /Save changes/);
+  assert.match(settings, /Alert\.alert\("Protection updated"/);
+  assert.match(settings, /pickerVerificationFailed\.current/);
+  assert.ok(settings.indexOf('<Text style={styles.label}>PROTECTED APPS</Text>') <
+    settings.indexOf("<LeaderboardSettings />"), "Protected Apps is near the top of Settings");
+  const draftUpdater = settings.slice(settings.indexOf("const applySelectionMetadata"), settings.indexOf("const handleSelectionChange"));
+  assert.match(draftUpdater, /setDraftAppCount/);
+  assert.doesNotMatch(draftUpdater, /setAppCounts/, "Picker events must not overwrite the committed app count");
+  assert.match(premium, /Scroll to Protected Apps/);
+});
