@@ -185,7 +185,7 @@ test("native ShieldAction writes a private matching application handoff BEFORE a
   assert.match(swift, /selection\.categoryTokens\.isEmpty/);
   assert.match(swift, /encoder\.outputFormatting = \[\.sortedKeys\]/);
   assert.match(swift, /SHA256\.hash\(data: Data\(saved\.utf8\)\)/);
-  const action = swift.slice(swift.indexOf("if action == .secondaryButtonPressed {"));
+  const action = swift.slice(swift.indexOf("if #available(iOS 26.5, *), action == .primaryButtonPressed {"));
   assert.ok(action.indexOf("prepareCurfyShieldHandoff(applicationToken)") <
     action.indexOf("completionHandler(.openParentalControlsApp)"));
   assert.doesNotMatch(action.slice(0, action.indexOf("completionHandler(.openParentalControlsApp)")),
@@ -195,12 +195,14 @@ test("native ShieldAction writes a private matching application handoff BEFORE a
 test("older iOS stores the precise app on Go Home, but never fakes an automatic app launch", () => {
   const action = readFileSync("targets/ShieldAction/ShieldActionExtension.swift", "utf8");
   const config = readFileSync("targets/ShieldConfiguration/ShieldConfigurationExtension.swift", "utf8");
-  const flow = action.slice(action.indexOf("if action == .primaryButtonPressed {"),
+  const flow = action.slice(action.indexOf("if action == .secondaryButtonPressed {"),
     action.indexOf("if let shieldActionConfig ="));
-  assert.match(flow, /if #available\(iOS 26\.5, \*\)/);
   assert.match(flow, /userDefaults\?\.removeObject\(forKey: curfyShieldHandoffKey\)/);
+  assert.match(flow, /completionHandler\(\.close\)/);
   assert.match(flow, /_ = prepareCurfyShieldHandoff\(applicationToken\)/);
   assert.doesNotMatch(flow, /\.openParentalControlsApp/);
+  assert.match(config, /primaryButtonLabel = "Open Curfy"/);
+  assert.match(config, /secondaryButtonLabel = "Not now"/);
   assert.match(config, /primaryButtonLabel = "Go to Home Screen"/);
   assert.match(config, /Tap Open Curfy to start this app's 120-second hold/);
   assert.match(config, /To unlock: go Home, open Curfy, and hold for 120 seconds/);
