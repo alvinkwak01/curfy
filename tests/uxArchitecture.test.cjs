@@ -445,7 +445,8 @@ test("shield offers native controlling-app handoff only on supported iOS without
   assert.match(config, /var secondaryButtonLabel: String\? = nil/, "No nonfunctional second button on unsupported iOS");
   const screenTime = fs.readFileSync(path.join(__dirname,"../lib/screenTime.ts"),"utf8");
   assert.match(screenTime, /To unlock: go Home, open Curfy, and hold for 120 seconds\./);
-  assert.match(config, /secondaryButtonLabelColor = getColor\(color: config\["iconTint"\]/);
+  assert.match(config, /primaryButtonBackgroundColor = getColor\(color: config\["iconTint"\]/);
+  assert.match(config, /secondaryButtonLabelColor = subtitleColor/);
   const handoff = action.slice(action.indexOf("if #available(iOS 26.5, *), action == .primaryButtonPressed"),
     action.indexOf("if let shieldActionConfig"));
   assert.match(handoff, /completionHandler\(\.openParentalControlsApp\)/);
