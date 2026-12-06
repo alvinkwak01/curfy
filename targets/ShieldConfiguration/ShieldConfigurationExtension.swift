@@ -104,8 +104,10 @@ func buildShield(placeholders: [String: String?], config: [String: Any]?)
   if #available(iOS 26.5, *) {
     // iOS 26.5+ supports system-managed handoff to Curfy. Always show the
     // secondary action for OUR shield, regardless of stale text in UserDefaults.
-    primaryButtonLabel = "Not now"
-    secondaryButtonLabel = "Open Curfy"
+    // The desired escape route is the single prominent PRIMARY button.
+    // Do not bury it as a secondary action beside Not now.
+    primaryButtonLabel = "Open Curfy"
+    secondaryButtonLabel = "Not now"
     subtitle = "Tap Open Curfy to start this app's 120-second hold."
     secondaryButtonLabelColor = getColor(color: config["iconTint"] as? [String: Double]) ?? .white
   } else {
