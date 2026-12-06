@@ -249,10 +249,17 @@ func handleAction(
     }
     return
   }
-  // Never allow a previous handoff to accidentally route a later manual
-  // Curfy launch after the user instead pressed Not now.
   if action == .primaryButtonPressed {
-    userDefaults?.removeObject(forKey: curfyShieldHandoffKey)
+    if #available(iOS 26.5, *) {
+      // "Not now" must never navigate a future manual Curfy open.
+      userDefaults?.removeObject(forKey: curfyShieldHandoffKey)
+    } else {
+      // iOS before 26.5 cannot launch a parental-controls app from a
+      // shield. Its visible button says Go to Home Screen. When the user
+      // subsequently opens Curfy manually, take them straight to the
+      // correct hold rather than asking them to pick the app again.
+      _ = prepareCurfyShieldHandoff(applicationToken)
+    }
   }
 
   if let shieldActionConfig = getActivitySelectionPrefixedConfigFromUserDefaults(
