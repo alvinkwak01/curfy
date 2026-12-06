@@ -436,9 +436,9 @@ test("shield offers native controlling-app handoff only on supported iOS without
   const config = fs.readFileSync(path.join(__dirname,"../targets/ShieldConfiguration/ShieldConfigurationExtension.swift"),"utf8");
   assert.match(config, /if #available\(iOS 26\.5, \*\)/);
   assert.doesNotMatch(config, /title == "Blocked by Curfy"/, "A stale title must not hide supported Open Curfy");
-  assert.match(config, /secondaryButtonLabel = "Open Curfy"/);
+  assert.match(config, /primaryButtonLabel = "Open Curfy"/);
   assert.match(config, /subtitle = "Tap Open Curfy to start this app's 120-second hold\."/);
-  assert.match(config, /primaryButtonLabel = "Not now"/);
+  assert.match(config, /secondaryButtonLabel = "Not now"/);
   assert.match(config, /primaryButtonLabel = "Go to Home Screen"/);
   assert.match(config, /subtitle = "To unlock: go Home, open Curfy, and hold for 120 seconds\."/);
   assert.match(config, /let config = config \?\? \[:\]/, "Missing saved shield UI must still display Curfy instructions");
@@ -446,10 +446,11 @@ test("shield offers native controlling-app handoff only on supported iOS without
   const screenTime = fs.readFileSync(path.join(__dirname,"../lib/screenTime.ts"),"utf8");
   assert.match(screenTime, /To unlock: go Home, open Curfy, and hold for 120 seconds\./);
   assert.match(config, /secondaryButtonLabelColor = getColor\(color: config\["iconTint"\]/);
-  const handoff = action.slice(action.indexOf("if action == .secondaryButtonPressed"), action.indexOf("if let shieldActionConfig"));
-  assert.match(handoff, /if #available\(iOS 26\.5, \*\)/);
+  const handoff = action.slice(action.indexOf("if #available(iOS 26.5, *), action == .primaryButtonPressed"),
+    action.indexOf("if let shieldActionConfig"));
   assert.match(handoff, /completionHandler\(\.openParentalControlsApp\)/);
-  assert.match(handoff, /completionHandler\(\.none\)/);
+  assert.match(handoff, /completionHandler\(\.close\)/);
+  assert.match(handoff, /userDefaults\?\.removeObject\(forKey: curfyShieldHandoffKey\)/);
   assert.doesNotMatch(handoff, /unblock|Whitelist|resetBlocks|openUrl/);
 });
 
