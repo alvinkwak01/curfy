@@ -505,14 +505,14 @@ export function refreshBedtimeShieldAppearance(): void {
   // "openApp" in this library attempts NSExtensionContext.open with a
   // different scheme and visibly just closes the blocked app. Never promise
   // a handoff that Apple's supported iOS 18 shield API cannot provide.
-  // The full 120-second ring is available inside Curfy via Home → Escape.
+  // The full 120-second ring lives in Curfy, not the OS shield; an app-specific\n  // one-time native handoff now routes a fresh shield tap directly to it.
   // This is a safe fallback even if an older native shield extension is
   // retained after installation. Updated native extensions override the
   // appearance to show the real Open Curfy action on iOS 26.5+.
   DeviceActivity.updateShield(
     {
       title: "Blocked by Curfy",
-      subtitle: "To unlock: go Home, open Curfy, choose your app, and hold for 120 seconds.",
+      subtitle: "To unlock: go Home, open Curfy, and hold for 120 seconds.",
       iconSystemName: "moon.stars.fill",
       backgroundColor: { red: 8, green: 8, blue: 16, alpha: 1 },
       titleColor: { red: 239, green: 239, blue: 255, alpha: 1 },
