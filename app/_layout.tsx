@@ -14,6 +14,7 @@ import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import "react-native-reanimated";
 
 import { LeaderboardConsentPrompt } from "@/components/LeaderboardConsent";
+import { ShieldHandoffNavigator } from "@/components/ShieldHandoffNavigator";
 import { Colors, Fonts } from "@/constants/theme";
 import { AuthProvider, useAuth } from "@/context/AuthContext";
 import { JournalProvider } from "@/context/JournalContext";
@@ -61,6 +62,7 @@ export default function RootLayout() {
             <EnsureLeaderboardIdentity />
             <StreakSync />
             <RootLayoutNav />
+            <ShieldHandoffNavigator />
           </SleepProvider>
           </PremiumProvider>
         </AuthProvider>
@@ -154,7 +156,9 @@ function RootLayoutNav() {
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen
           name="settings"
-          options={{ presentation: "modal", headerShown: false }}
+          // Avoid iOS swipe-to-dismiss silently discarding an unsaved app-selection draft.
+          // The Settings Back control presents an explicit discard confirmation.
+          options={{ presentation: "modal", headerShown: false, gestureEnabled: false }}
         />
         <Stack.Screen
           name="preview-lock"

@@ -5,7 +5,9 @@
 //  Created by Robert Herber on 2024-10-25.
 //
 
+import CryptoKit
 import FamilyControls
+import Foundation
 import ManagedSettings
 import UIKit
 
@@ -164,6 +166,65 @@ func handleShieldAction(
   return .close
 }
 
+// Only a deliberate tap on the supported Open Curfy action writes this
+// single-use handoff. Apple provides the opaque ApplicationToken HERE;
+// the app reads only an index in its already-committed private selection.
+// No app token, bundle ID, title, or website identity crosses into JS.
+private let curfyShieldHandoffKey = "curfy-shield-handoff-v1"
+
+private func prepareCurfyShieldHandoff(_ token: ApplicationToken?) -> Bool {
+  guard let token = token,
+        let defaults = userDefaults,
+        let committedId = defaults.string(forKey: "curfy-scheduled-selection-id"),
+        ["curfy-block-custom", "curfy-block-social", "curfy-block-most"].contains(committedId),
+        let saved = defaults.dictionary(forKey: FAMILY_ACTIVITY_SELECTION_ID_KEY)?[committedId] as? String,
+        let selection = getFamilyActivitySelectionById(id: committedId),
+        selection.applicationTokens.contains(token),
+        selection.categoryTokens.isEmpty, selection.webDomainTokens.isEmpty
+  else {
+    userDefaults?.removeObject(forKey: curfyShieldHandoffKey)
+    return false
+  }
+  do {
+    // MUST match CurfyProtectedAppsModule's canonical sort and revision.
+    // Set iteration order is non-deterministic; a different order can
+    // accidentally put a Premium user into another app's hold.
+    let encoder = JSONEncoder()
+    encoder.outputFormatting = [.sortedKeys]
+    let sorted = try selection.applicationTokens.map { app in
+      (try encoder.encode(app).base64EncodedString(), app)
+    }.sorted { $0.0 < $1.0 }
+    guard let index = sorted.firstIndex(where: { $0.1 == token }) else {
+      defaults.removeObject(forKey: curfyShieldHandoffKey)
+      return false
+    }
+    let revision = SHA256.hash(data: Data(saved.utf8))
+      .map { String(format: "%02x", $0) }.joined()
+    let nonce = UUID().uuidString
+    let payload: [String: Any] = [
+      "version": 1,
+      "selectionId": committedId,
+      "revision": revision,
+      "index": index,
+      "createdAtMs": Int64(Date().timeIntervalSince1970 * 1000),
+      "nonce": nonce
+    ]
+    defaults.set(payload, forKey: curfyShieldHandoffKey)
+    // Explicit cross-process flush before iOS launches the controlling app.
+    _ = defaults.synchronize()
+    guard let stored = defaults.dictionary(forKey: curfyShieldHandoffKey),
+          stored["nonce"] as? String == nonce else {
+      defaults.removeObject(forKey: curfyShieldHandoffKey)
+      return false
+    }
+    return true
+  } catch {
+    defaults.removeObject(forKey: curfyShieldHandoffKey)
+    logger.error("Unable to prepare a private Curfy shield handoff")
+    return false
+  }
+}
+
 func handleAction(
   action: ShieldAction,
   completionHandler: @escaping (ShieldActionResponse) -> Void,
@@ -173,16 +234,29 @@ func handleAction(
 ) {
   CFPreferencesAppSynchronize(kCFPreferencesCurrentApplication)
 
-  // This system response opens Curfy; it never changes shields, selections,
-  // exceptions, or monitor deadlines. The existing in-app hold remains the
-  // only path to a temporary unlock. No URL-opening extension workaround.
-  if action == .secondaryButtonPressed {
-    if #available(iOS 26.5, *) {
-      completionHandler(.openParentalControlsApp)
-    } else {
-      completionHandler(.none)
+  // Apple's supported response opens Curfy, not the shielded app.
+  // On iOS 26.5+, Open Curfy is the prominent PRIMARY shield button.
+  // Record the exact tapped app before requesting the system handoff.
+  if #available(iOS 26.5, *), action == .primaryButtonPressed {
+    if !prepareCurfyShieldHandoff(applicationToken) {
+      // Fail safely to Curfy's normal Home picker, NEVER unlock or guess.
+      logger.error("Curfy handoff unavailable; keeping the regular app picker")
     }
+    completionHandler(.openParentalControlsApp)
     return
+  }
+  if action == .secondaryButtonPressed {
+    // "Not now" on newer iOS (or an unexpected older-iOS secondary action)
+    // must never open Curfy, leave a pending handoff, or grant app access.
+    userDefaults?.removeObject(forKey: curfyShieldHandoffKey)
+    completionHandler(.close)
+    return
+  }
+  if action == .primaryButtonPressed {
+    // iOS before 26.5 has no supported automatic app opener. "Go to Home
+    // Screen" can still prepare the exact app, so manually opening Curfy
+    // shortly afterward goes directly to that app's hold.
+    _ = prepareCurfyShieldHandoff(applicationToken)
   }
 
   if let shieldActionConfig = getActivitySelectionPrefixedConfigFromUserDefaults(

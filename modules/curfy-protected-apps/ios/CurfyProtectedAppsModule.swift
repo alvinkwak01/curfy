@@ -1,4 +1,5 @@
 import CryptoKit
+import DeviceActivity
 import ExpoModulesCore
 import FamilyControls
 import ManagedSettings
@@ -222,6 +223,61 @@ private func validateOneProtectedAppTicket(_ identifier: String) throws -> Bool 
   return true
 }
 
+// The system ShieldAction extension can request that iOS open Curfy, but it
+// cannot deep-link to a specific in-app route. Its shared App Group marker
+// identifies a row in the ALREADY committed opaque app selection. Consume
+// exactly once, with short expiry and fresh native selection verification.
+// Do not expose app tokens, names, or bundle identifiers to React Native.
+private let curfyShieldHandoffKey = "curfy-shield-handoff-v1"
+private let curfyHandoffMaxAgeMs: Double = 90_000
+
+private func curfyCurrentWindowIsActive(_ defaults: UserDefaults) -> Bool {
+  guard let window = defaults.dictionary(forKey: "curfy-bedtime-clock-window"),
+        let start = (window["startMinute"] as? NSNumber)?.intValue,
+        let end = (window["endMinute"] as? NSNumber)?.intValue,
+        (0..<1440).contains(start), (0..<1440).contains(end),
+        start != end else { return false }
+  let parts = Calendar.current.dateComponents([.hour, .minute], from: Date())
+  guard let hour = parts.hour, let minute = parts.minute else { return false }
+  let now = hour * 60 + minute
+  return start < end ? (now >= start && now < end) : (now >= start || now < end)
+}
+
+private func takeCurfyShieldHandoff() throws -> [String: Any]? {
+  let defaults = try curfySharedDefaults()
+  guard let handoff = defaults.dictionary(forKey: curfyShieldHandoffKey) else {
+    return nil
+  }
+  // A malformed/replayed record must never trigger a future navigation. The
+  // extension's fresh button press is the only writer of another marker.
+  defaults.removeObject(forKey: curfyShieldHandoffKey)
+
+  let nowMs = Date().timeIntervalSince1970 * 1000
+  guard let version = (handoff["version"] as? NSNumber)?.intValue,
+        version == 1,
+        let selectionId = handoff["selectionId"] as? String,
+        ["curfy-block-custom", "curfy-block-social", "curfy-block-most"].contains(selectionId),
+        let revision = handoff["revision"] as? String,
+        revision.range(of: "^[a-f0-9]{64}$", options: .regularExpression) != nil,
+        let index = (handoff["index"] as? NSNumber)?.intValue,
+        index >= 0,
+        let createdAt = (handoff["createdAtMs"] as? NSNumber)?.doubleValue,
+        createdAt <= nowMs + 2_000,
+        nowMs - createdAt >= -2_000,
+        nowMs - createdAt <= curfyHandoffMaxAgeMs,
+        let nonce = handoff["nonce"] as? String,
+        UUID(uuidString: nonce) != nil,
+        defaults.string(forKey: "curfy-scheduled-selection-id") == selectionId,
+        DeviceActivityCenter().activities.contains(DeviceActivityName("curfy-bedtime")),
+        curfyCurrentWindowIsActive(defaults),
+        let snapshot = try? loadCurfyProtectedSnapshot(selectionId),
+        snapshot.revision == revision,
+        index < snapshot.applications.count
+  else { return nil }
+
+  return ["index": index, "revision": revision]
+}
+
 // Only discard unused tickets before scheduling a monitor. Once a native
 // exception has started, its one-token selection must survive app termination
 // until reblocking. Therefore the future exception coordinator owns cleanup.
@@ -277,6 +333,10 @@ final class CurfyProtectedAppLabelView: ExpoView {
 public class CurfyProtectedAppsModule: Module {
   public func definition() -> ModuleDefinition {
     Name("CurfyProtectedApps")
+
+    Function("consumeShieldHandoff") { () throws -> [String: Any]? in
+      try takeCurfyShieldHandoff()
+    }
 
     Function("getProtectedApps") { (selectionId: String) throws -> [String: Any] in
       let snapshot = try loadCurfyProtectedSnapshot(selectionId)

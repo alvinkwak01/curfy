@@ -24,7 +24,7 @@ export function PremiumSettings() {
     pending.current = true; setBusy(true);
     try {
       const result = await (action === "purchase" ? purchase() : restore());
-      if (result === "owned") Alert.alert("Curfy Premium", "Premium is active. You can now choose multiple individual apps in Settings.");
+      if (result === "owned") Alert.alert("Curfy Premium", "Premium is active. Scroll to Protected Apps, choose the individual apps you want, then tap Save changes.");
       else if (result === "pending") Alert.alert("Purchase pending", "Apple hasn't approved this purchase yet. Free protection remains available.");
       else if (result === "free") Alert.alert("No purchase found", "Apple didn't find Curfy Premium for this Apple Account.");
     } catch (error) {
@@ -33,8 +33,8 @@ export function PremiumSettings() {
   };
   return <View style={styles.section}>
     <Text style={styles.label}>CURFY PREMIUM</Text>
-    <Text style={styles.hint}>Protect multiple individual apps. Each app still requires its own uninterrupted 120-second hold.</Text>
-    {entitlement === "owned" ? <Text style={styles.active}>Premium active · one-time purchase</Text> : <>
+    <Text style={styles.hint}>Free protects one app. Premium protects multiple individual apps. Each app still requires its own uninterrupted 120-second hold.</Text>
+    {entitlement === "owned" ? <Text style={styles.active}>Premium active · Scroll to Protected Apps below to choose your apps.</Text> : <>
       <TouchableOpacity accessibilityRole="button" disabled={busy || isChecking || !product}
         style={[styles.button, (busy || isChecking || !product) && styles.disabled]}
         onPress={() => { void perform("purchase"); }}>
