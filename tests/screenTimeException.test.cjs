@@ -505,7 +505,7 @@ test("JS shield fallback explains older-iOS manual Curfy path without automatic 
   assert.equal(updated[1].primaryButtonLabel, "Go to Home Screen");
   assert.equal(updated[2].primary.behavior, "close");
   assert.equal(updated[2].primary.actions, undefined);
-  assert.match(updated[1].subtitle, /go Home, open Curfy, choose your app, and hold for 120 seconds/);
+  assert.match(updated[1].subtitle, /go Home, open Curfy, and hold for 120 seconds/);
 });
 
 test("native category re-shield clears the exception despite missing token overlap", async () => {
