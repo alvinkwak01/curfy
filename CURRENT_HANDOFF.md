@@ -1,5 +1,14 @@
 # Curfy — current handoff (read first)
 
+## 2026-12-06 — Final source preflight: prominent direct shield handoff
+
+**Most recent SOURCE checkpoint:** draft PR #7 source commit `8921aadab7bc72530ba0ecf08d033ff13c95e699` passed [GitHub CI 47718210178](https://github.com/alvinkwak01/curfy/actions/runs/47718210178): **434/434 tests, TypeScript, release-mode iOS JS bundle, Expo Doctor 18/18, Expo prebuild, app+three-extension entitlements and privacy declarations**. CI skipped expensive macOS Swift compilation at this source SHA. The final native Swift app+3 extension compile is triggered separately via PR title `[native-ci]` on this documentation checkpoint and must be marked passed only after GitHub publishes its actual job conclusion. No signed TestFlight/device proof exists for the direct-to-app change, and no EAS builds or public submission have been performed.
+
+**UI improvement after auditing user complaint:** on iOS >=26.5, **Open Curfy** is now the prominent **PRIMARY** shield action; **Not now** is the passive secondary action and clears any stale handoff. The private one-time app-specific marker is written before `.openParentalControlsApp`. On earlier iOS the primary **Go to Home Screen** button records the exact app before the user manually opens Curfy (the OS cannot launch Curfy automatically). The system action opens the controlling APP only; Curfy's root foreground listener navigates to its actual `/escape` hold using the protected-app index and committed revision. Cold launches with initially `unknown` AppState are handled, as well as active, background, and inactive states. The exact selected app is re-checked in native and in `LockScreen`; the 120-second uninterrupted hold is unchanged.
+
+**Still NO-GO for paid build/public launch:** a clean Swift compile alone does not validate iOS `.openParentalControlsApp` behavior, App Group handoff propagation, per-app selection identity, or real re-shielding. Complete the consolidated signed-device matrix and clear App Review monetization risk. Only then consider release candidate. Owner's installed **build 6** is historical and does not contain these commits.
+
+
 ## 2026-12-06 — Direct shield-to-correct-app hold implemented (SIGNED DEVICE BLOCKER OPEN)
 
 Owner explicitly reiterated that "Open Curfy" must go straight to the **exact** app's 120-second hold, not just Curfy Home with a second app-selection tap. Earlier shield PR revisions failed this acceptance criterion despite passing general tests. The correct native + JS code is now on draft PR #7. **Do not recommend another paid EAS build until the current HEAD unit/type/native Swift checks pass and the exact app handoff has a device acceptance plan; do not call it device-proven without new signed-device evidence.** Existing reported TestFlight **build 6** was created before this change and is not its verification.
