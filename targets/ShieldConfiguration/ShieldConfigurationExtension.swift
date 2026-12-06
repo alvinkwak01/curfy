@@ -92,9 +92,9 @@ func buildShield(placeholders: [String: String?], config: [String: Any]?)
     ?? UIColor(red: 183 / 255, green: 186 / 255, blue: 219 / 255, alpha: 1)
 
   var primaryButtonLabel: String
-  let primaryButtonLabelColor = getColor(
+  var primaryButtonLabelColor = getColor(
     color: config["primaryButtonLabelColor"] as? [String: Double]) ?? .white
-  let primaryButtonBackgroundColor = getColor(
+  var primaryButtonBackgroundColor = getColor(
     color: config["primaryButtonBackgroundColor"] as? [String: Double])
     ?? UIColor(red: 24 / 255, green: 27 / 255, blue: 49 / 255, alpha: 1)
 
@@ -107,9 +107,14 @@ func buildShield(placeholders: [String: String?], config: [String: Any]?)
     // The desired escape route is the single prominent PRIMARY button.
     // Do not bury it as a secondary action beside Not now.
     primaryButtonLabel = "Open Curfy"
+    // Use the existing Curfy cyan accent for the real escape action, not
+    // the previous dark "Not now" styling which hid the useful button.
+    primaryButtonBackgroundColor = getColor(color: config["iconTint"] as? [String: Double])
+      ?? UIColor(red: 0, green: 215 / 255, blue: 241 / 255, alpha: 1)
+    primaryButtonLabelColor = UIColor(red: 8 / 255, green: 8 / 255, blue: 16 / 255, alpha: 1)
     secondaryButtonLabel = "Not now"
     subtitle = "Tap Open Curfy to start this app's 120-second hold."
-    secondaryButtonLabelColor = getColor(color: config["iconTint"] as? [String: Double]) ?? .white
+    secondaryButtonLabelColor = subtitleColor
   } else {
     // Older iOS does NOT have an approved shield-to-app response. A button
     // claiming to launch Curfy would be fake. Closing the blocked app is the
