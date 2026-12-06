@@ -106,14 +106,14 @@ func buildShield(placeholders: [String: String?], config: [String: Any]?)
     // secondary action for OUR shield, regardless of stale text in UserDefaults.
     primaryButtonLabel = "Not now"
     secondaryButtonLabel = "Open Curfy"
-    subtitle = "Tap Open Curfy, choose your app, then hold for 120 seconds."
+    subtitle = "Tap Open Curfy to start this app's 120-second hold."
     secondaryButtonLabelColor = getColor(color: config["iconTint"] as? [String: Double]) ?? .white
   } else {
     // Older iOS does NOT have an approved shield-to-app response. A button
     // claiming to launch Curfy would be fake. Closing the blocked app is the
     // supported step; the user then opens Curfy manually from Home.
     primaryButtonLabel = "Go to Home Screen"
-    subtitle = "To unlock: go Home, open Curfy, choose your app, and hold for 120 seconds."
+    subtitle = "To unlock: go Home, open Curfy, and hold for 120 seconds."
   }
 
     let shield = ShieldConfiguration(
