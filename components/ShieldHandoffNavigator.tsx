@@ -22,7 +22,10 @@ export function ShieldHandoffNavigator() {
     const subscription = AppState.addEventListener("change", next => {
       if (next === "active") setActivation(value => value + 1);
     });
-    if (AppState.currentState === "active") {
+    // On a cold iOS start, React Native may briefly report "unknown"
+    // before the first AppState transition. That must not discard the only
+    // freshly written shield handoff. Native still checks its short expiry.
+    if (AppState.currentState !== "background" && AppState.currentState !== "inactive") {
       setActivation(value => value + 1);
     }
     return () => subscription.remove();
@@ -30,7 +33,8 @@ export function ShieldHandoffNavigator() {
 
   useEffect(() => {
     if (!activation || !rootNavigation?.key || isLoading ||
-        !isOnboardingComplete || storageError || AppState.currentState !== "active") return;
+        !isOnboardingComplete || storageError ||
+        AppState.currentState === "background" || AppState.currentState === "inactive") return;
     try {
       const handoff = consumeCurfyShieldHandoff();
       if (!handoff) return;
