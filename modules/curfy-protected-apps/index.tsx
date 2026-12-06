@@ -8,10 +8,16 @@ export type CurfyProtectedAppsSnapshot = {
   revision: string;
 };
 
+export type CurfyShieldHandoff = {
+  index: number;
+  revision: string;
+};
+
 type NativeProtectedApps = {
   getProtectedApps(selectionId: string): CurfyProtectedAppsSnapshot;
   prepareProtectedApp(selectionId: string, revision: string, index: number): string;
   validatePreparedApp(ticketId: string): boolean;
+  consumeShieldHandoff(): CurfyShieldHandoff | null;
 };
 
 const validSelectionId = /^curfy-block-(social|most|custom)$/;
@@ -62,6 +68,25 @@ export function prepareProtectedAppChoice(
     throw new Error("iOS did not prepare a valid protected-app choice.");
   }
   return ticket;
+}
+
+/**
+ * Read and consume the OS shield's one-time native handoff. iOS matches the
+ * tapped ApplicationToken to the active Curfy selection before writing it.
+ * The app native module validates the saved revision, active daily schedule,
+ * clock window and short expiry before returning this NON-identifying row.
+ * No app name, application token, or bundle ID is exposed to JavaScript.
+ */
+export function consumeCurfyShieldHandoff(): CurfyShieldHandoff | null {
+  if (Platform.OS !== "ios") return null;
+  const handoff = requireNativeModule<NativeProtectedApps>("CurfyProtectedApps")
+    .consumeShieldHandoff();
+  if (handoff == null) return null;
+  if (!Number.isSafeInteger(handoff.index) || handoff.index < 0 ||
+      typeof handoff.revision !== "string" || !validRevision.test(handoff.revision)) {
+    throw new Error("iOS did not provide a valid protected-app handoff.");
+  }
+  return { index: handoff.index, revision: handoff.revision };
 }
 
 /** Re-read Apple's saved opaque selection immediately before any later unlock. */
