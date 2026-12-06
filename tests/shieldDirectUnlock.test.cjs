@@ -88,6 +88,16 @@ test("fresh native handoff opens the exact Premium app hold without Home picker"
   await f.unmount();
 });
 
+test("Free single-app handoff goes directly to its own hold without an app picker", async () => {
+  const f = fixture({ pending: [{ index: 0, revision }] });
+  await f.mount();
+  assert.deepEqual(f.calls[0], {
+    pathname: "/escape",
+    params: { appIndex: "0", revision },
+  });
+  await f.unmount();
+});
+
 test("background-to-active return opens another exact app and consumes only once", async () => {
   const f = fixture({ pending: [{ index: 1, revision }, { index: 4, revision }] });
   await f.mount();
@@ -161,6 +171,27 @@ test("native ShieldAction writes a private matching application handoff BEFORE a
     action.indexOf("completionHandler(.openParentalControlsApp)"));
   assert.doesNotMatch(action.slice(0, action.indexOf("completionHandler(.openParentalControlsApp)")),
     /unblockSelection|resetBlocks|grantBedtimeException/);
+});
+
+test("older iOS stores the precise app on Go Home, but never fakes an automatic app launch", () => {
+  const action = readFileSync("targets/ShieldAction/ShieldActionExtension.swift", "utf8");
+  const config = readFileSync("targets/ShieldConfiguration/ShieldConfigurationExtension.swift", "utf8");
+  const flow = action.slice(action.indexOf("if action == .primaryButtonPressed {"),
+    action.indexOf("if let shieldActionConfig ="));
+  assert.match(flow, /if #available\(iOS 26\.5, \*\)/);
+  assert.match(flow, /userDefaults\?\.removeObject\(forKey: curfyShieldHandoffKey\)/);
+  assert.match(flow, /_ = prepareCurfyShieldHandoff\(applicationToken\)/);
+  assert.doesNotMatch(flow, /\.openParentalControlsApp/);
+  assert.match(config, /primaryButtonLabel = "Go to Home Screen"/);
+  assert.match(config, /Tap Open Curfy to start this app's 120-second hold/);
+  assert.match(config, /To unlock: go Home, open Curfy, and hold for 120 seconds/);
+});
+
+test("the app actually mounts the handoff listener beside the root navigator", () => {
+  const root = readFileSync("app/_layout.tsx", "utf8");
+  assert.match(root, /import \{ ShieldHandoffNavigator \} from "@\/components\/ShieldHandoffNavigator"/);
+  assert.match(root, /<RootLayoutNav \/>/);
+  assert.match(root, /<ShieldHandoffNavigator \/>/);
 });
 
 test("iOS native read consumes once and verifies committed selection, expiry and nightly monitor", () => {
