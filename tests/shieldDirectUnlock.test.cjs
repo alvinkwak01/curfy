@@ -9,9 +9,9 @@ global.IS_REACT_ACT_ENVIRONMENT = true;
 
 const revision = "a".repeat(64);
 function fixture({ pending = [{ index: 2, revision }], enabled = true, ready = true,
-                   active = true, consumeThrows = false } = {}) {
+                   active = true, initialAppState, consumeThrows = false } = {}) {
   const queue = [...pending];
-  let appState = active ? "active" : "background";
+  let appState = initialAppState ?? (active ? "active" : "background");
   let onboarded = enabled;
   let navigationReady = ready;
   let consumptionCount = 0;
@@ -148,6 +148,25 @@ test("a failed or stale native handoff never opens an arbitrary app", async () =
   } finally {
     console.warn = originalWarn;
   }
+});
+
+test("iOS cold launch with unknown initial AppState still reaches the exact hold", async () => {
+  const f = fixture({ initialAppState: "unknown", pending: [{ index: 3, revision }] });
+  await f.mount();
+  assert.deepEqual(f.calls[0], {
+    pathname: "/escape", params: { appIndex: "3", revision },
+  });
+  assert.equal(f.consumptionCount, 1);
+  await f.unmount();
+});
+
+test("inactive iOS state never consumes the handoff until the app is active", async () => {
+  const f = fixture({ initialAppState: "inactive" });
+  await f.mount();
+  assert.equal(f.consumptionCount, 0);
+  await f.changeAppState("active");
+  assert.equal(f.calls.length, 1);
+  await f.unmount();
 });
 
 test("no automatic navigation while Curfy is still backgrounded", async () => {
