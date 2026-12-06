@@ -234,32 +234,29 @@ func handleAction(
 ) {
   CFPreferencesAppSynchronize(kCFPreferencesCurrentApplication)
 
-  // Apple's supported response opens Curfy, not the shielded app. Hand its
-  // precise protected-app row to our native app module first, so Curfy can
-  // open the matching hold directly rather than making the user choose again.
-  if action == .secondaryButtonPressed {
-    if #available(iOS 26.5, *) {
-      if !prepareCurfyShieldHandoff(applicationToken) {
-        // The app can still open its Home picker if App Group data is stale.
-        logger.error("Curfy handoff unavailable; keeping the regular app picker")
-      }
-      completionHandler(.openParentalControlsApp)
-    } else {
-      completionHandler(.none)
+  // Apple's supported response opens Curfy, not the shielded app.
+  // On iOS 26.5+, Open Curfy is the prominent PRIMARY shield button.
+  // Record the exact tapped app before requesting the system handoff.
+  if #available(iOS 26.5, *), action == .primaryButtonPressed {
+    if !prepareCurfyShieldHandoff(applicationToken) {
+      // Fail safely to Curfy's normal Home picker, NEVER unlock or guess.
+      logger.error("Curfy handoff unavailable; keeping the regular app picker")
     }
+    completionHandler(.openParentalControlsApp)
+    return
+  }
+  if action == .secondaryButtonPressed {
+    // "Not now" on newer iOS (or an unexpected older-iOS secondary action)
+    // must never open Curfy, leave a pending handoff, or grant app access.
+    userDefaults?.removeObject(forKey: curfyShieldHandoffKey)
+    completionHandler(.close)
     return
   }
   if action == .primaryButtonPressed {
-    if #available(iOS 26.5, *) {
-      // "Not now" must never navigate a future manual Curfy open.
-      userDefaults?.removeObject(forKey: curfyShieldHandoffKey)
-    } else {
-      // iOS before 26.5 cannot launch a parental-controls app from a
-      // shield. Its visible button says Go to Home Screen. When the user
-      // subsequently opens Curfy manually, take them straight to the
-      // correct hold rather than asking them to pick the app again.
-      _ = prepareCurfyShieldHandoff(applicationToken)
-    }
+    // iOS before 26.5 has no supported automatic app opener. "Go to Home
+    // Screen" can still prepare the exact app, so manually opening Curfy
+    // shortly afterward goes directly to that app's hold.
+    _ = prepareCurfyShieldHandoff(applicationToken)
   }
 
   if let shieldActionConfig = getActivitySelectionPrefixedConfigFromUserDefaults(
