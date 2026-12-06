@@ -1,5 +1,14 @@
 # Curfy — current release gates
 
+## 2026-12-06 — Exact blocked-app → Curfy hold: SOURCE IMPLEMENTED, DEVICE OPEN
+
+**Why:** Owner's non-negotiable shield UX is **one shield tap → controlling Curfy app → the exact tapped app's 120-second hold**, not one shield tap → Curfy Home → choose app → hold. Earlier shield code had the supported open-app action but **did not convey which app triggered it**, so prior signed build 6 and old CI green were not acceptance proof. Re-reviewed Apple's `ShieldActionDelegate.handle(action:for:completionHandler:)` and `ShieldActionResponse.openParentalControlsApp` documentation; action gives an opaque ApplicationToken, not an application identity, and opens the controlling app on supported iOS. No extension deep-link was invented.
+
+**Implemented:** Extension records single-use 90s private App Group metadata (revision/index/nonce) after native application-token membership and canonical order verification. App native module consumes only once and checks active monitor, window, revision and row. Root React Native navigation routes to `/escape` for that exact app; existing 120s hold and Native StoreKit exception safeguards remain. Earlier iOS **Go Home** manually opens Curfy and can still take the user directly to that app's hold after the button; iOS 26.5+ uses official Open Curfy button. Any stale/invalid marker falls back to normal app Home, never unblocks or picks arbitrary app.
+
+**No EAS build / App Store submission / main merge.** Source unit tests and macOS unsigned Swift compile must pass on **latest** PR #7 HEAD before requesting a single signed test candidate, and signed iPhone A/B per-app cold/warm handoff plus 15-minute reblock must pass before closing this hard blocker. iOS version and user-installed build 6 are distinct from new PR code. User acceptance cannot be established by Xcode simulator alone. Apple's monetization Guideline 4.10 remains a separate public-release blocker.
+
+
 ## 2026-12-03 — Final source preflight for deferred protected-app editing
 
 **Verified at code SHA `fd5e9b293fd99d97ab435f2190db964f573a4484`:** [GitHub Actions 47216621376](https://github.com/alvinkwak01/curfy/actions/runs/47216621376) completed SUCCESS in `typescript-and-unit` with **418/418 tests passed**, TypeScript, release-mode iOS JS export, Expo Doctor **18/18**, module autolinking, generated 4-target native entitlements and privacy checks. The macOS native Swift compilation was SKIPPED for this run, intentionally avoiding repetitive macOS builds during implementation. One **final unsigned native compile** is opt-in via `[native-ci]` on the next PR push; it must pass before a signed TestFlight build is proposed. Current/previous TestFlight build 6 does not include these commits. CI is NOT signed real-iPhone validation. No EAS credits spent, main merge or public submission.
