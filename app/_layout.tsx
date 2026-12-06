@@ -14,6 +14,7 @@ import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import "react-native-reanimated";
 
 import { LeaderboardConsentPrompt } from "@/components/LeaderboardConsent";
+import { ShieldHandoffNavigator } from "@/components/ShieldHandoffNavigator";
 import { Colors, Fonts } from "@/constants/theme";
 import { AuthProvider, useAuth } from "@/context/AuthContext";
 import { JournalProvider } from "@/context/JournalContext";
@@ -61,6 +62,7 @@ export default function RootLayout() {
             <EnsureLeaderboardIdentity />
             <StreakSync />
             <RootLayoutNav />
+            <ShieldHandoffNavigator />
           </SleepProvider>
           </PremiumProvider>
         </AuthProvider>
