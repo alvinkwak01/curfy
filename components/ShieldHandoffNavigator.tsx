@@ -1,6 +1,6 @@
 import { consumeCurfyShieldHandoff } from "@/modules/curfy-protected-apps";
 import { useSleep } from "@/context/SleepContext";
-import { router, useRootNavigationState } from "expo-router";
+import { router, usePathname, useRootNavigationState } from "expo-router";
 import { useEffect, useState } from "react";
 import { AppState } from "react-native";
 
@@ -16,6 +16,7 @@ import { AppState } from "react-native";
 export function ShieldHandoffNavigator() {
   const { isLoading, isOnboardingComplete, storageError } = useSleep();
   const rootNavigation = useRootNavigationState();
+  const pathname = usePathname();
   const [activation, setActivation] = useState(0);
 
   useEffect(() => {
@@ -41,16 +42,21 @@ export function ShieldHandoffNavigator() {
       // No intermediate Home selection. Escape re-reads the protected-app
       // revision, prepares the exact single-app ticket, and still requires
       // the original continuous 120-second hold before any native unshield.
-      router.push({
-        pathname: "/escape",
+      const destination = {
+        pathname: "/escape" as const,
         params: { appIndex: String(handoff.index), revision: handoff.revision },
-      });
+      };
+      // A user can try another blocked app while the previous 120-second
+      // hold was suspended. Replace that old hold instead of stacking a
+      // second full-screen modal behind the new one.
+      if (pathname === "/escape") router.replace(destination);
+      else router.push(destination);
     } catch (error) {
       // Never synthesize an app index when Apple's saved selection is stale.
       // Users can still choose their protected app from Home manually.
       console.warn("[Curfy] Could not open shield-requested app hold", error);
     }
-  }, [activation, rootNavigation?.key, isLoading, isOnboardingComplete, storageError]);
+  }, [activation, rootNavigation?.key, pathname, isLoading, isOnboardingComplete, storageError]);
 
   return null;
 }
