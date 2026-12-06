@@ -9,14 +9,16 @@ global.IS_REACT_ACT_ENVIRONMENT = true;
 
 const revision = "a".repeat(64);
 function fixture({ pending = [{ index: 2, revision }], enabled = true, ready = true,
-                   active = true, initialAppState, consumeThrows = false } = {}) {
+                   active = true, initialAppState, initialPath = "/", consumeThrows = false } = {}) {
   const queue = [...pending];
   let appState = initialAppState ?? (active ? "active" : "background");
   let onboarded = enabled;
   let navigationReady = ready;
+  let pathname = initialPath;
   let consumptionCount = 0;
   let listener = null;
   const calls = [];
+  const replacements = [];
   const mocks = {
     "@/modules/curfy-protected-apps": {
       consumeCurfyShieldHandoff: () => {
@@ -31,7 +33,8 @@ function fixture({ pending = [{ index: 2, revision }], enabled = true, ready = t
       }),
     },
     "expo-router": {
-      router: { push: choice => calls.push(choice) },
+      router: { push: choice => calls.push(choice), replace: choice => replacements.push(choice) },
+      usePathname: () => pathname,
       useRootNavigationState: () => navigationReady ? { key: "mounted-root" } : undefined,
     },
     "react-native": {
@@ -70,7 +73,8 @@ function fixture({ pending = [{ index: 2, revision }], enabled = true, ready = t
   };
   const unmount = async () => { await act(async () => renderer.unmount()); };
   return {
-    calls, mount, update, unmount, changeAppState,
+    calls, replacements, mount, update, unmount, changeAppState,
+    setPath: next => { pathname = next; },
     setOnboarded: state => { onboarded = state; },
     setNavigationReady: state => { navigationReady = state; },
     get consumptionCount() { return consumptionCount; },
@@ -107,6 +111,18 @@ test("background-to-active return opens another exact app and consumes only once
   assert.equal(f.consumptionCount, 2);
   await f.update();
   assert.equal(f.calls.length, 2, "No second navigation without a fresh shield request");
+  await f.unmount();
+});
+
+test("a second shield tap replaces an interrupted previous hold instead of stacking escape modals", async () => {
+  const f = fixture({ initialPath: "/escape", pending: [{ index: 4, revision }] });
+  await f.mount();
+  assert.equal(f.calls.length, 0);
+  assert.deepEqual(f.replacements, [{
+    pathname: "/escape",
+    params: { appIndex: "4", revision },
+  }]);
+  assert.equal(f.consumptionCount, 1);
   await f.unmount();
 });
 
